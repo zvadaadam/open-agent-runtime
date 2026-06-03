@@ -1,0 +1,22 @@
+{
+  "name": "open-agent-runtime",
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "bun@1.3.14",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "node --test dist/tests/*.test.js",
+    "smoke": "node dist/scripts/smoke.js",
+    "real-smoke": "node --run build && node dist/scripts/real-smoke.js",
+    "insights-site": "node --run build && node dist/scripts/build-insights-site.js",
+    "debug-run": "node --run build && node dist/scripts/debug-run.js",
+    "autoresearch-smoke": "node --run build && node dist/scripts/autoresearch-smoke.js",
+    "complex-smoke": "node --run build && node dist/scripts/complex-real-smoke.js",
+    "validate": "node --run build && node --run test && node --run smoke"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3"
+  }
+}
