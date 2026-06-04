@@ -36,7 +36,7 @@ export default async function run(ctx: {
   const [product, design, technical] = await ctx.parallel([
     () => ctx.agent<string>(
       [
-        "You are the product lead for Agent Runtime.",
+        "You are the product lead for Open Agent Worfklow.",
         "The user dislikes the current HTML because it feels observability-heavy and not product-centric.",
         "Define the ideal user story, information hierarchy, success criteria, and what should be removed or deprioritized.",
         sharedPrompt,

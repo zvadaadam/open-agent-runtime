@@ -13,7 +13,7 @@ export default async function run(ctx: {
 }) {
   const sentinel = ctx.args.sentinel ?? "AGENT_RUNTIME_REAL_SMOKE_OK";
   await ctx.phase("Real Worker");
-  await ctx.log("Launching one real coding-agent backend through Agent Runtime.");
+  await ctx.log("Launching one real coding-agent backend through Open Agent Worfklow.");
   const finalText = await ctx.agent<string>(
     `Return exactly this single line and nothing else: ${sentinel}`,
     { label: "real-backend-sentinel", sandbox: "read-only" },

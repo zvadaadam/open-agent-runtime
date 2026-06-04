@@ -1,8 +1,20 @@
 {
-  "name": "open-agent-runtime",
+  "name": "agent-worfklow",
   "version": "0.1.0",
+  "description": "Portable workflow runtime for coding agents.",
   "license": "MIT",
   "type": "module",
+  "bin": {
+    "agent-worfklow": "./dist/src/cli.js"
+  },
+  "exports": {
+    ".": "./dist/src/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "packageManager": "bun@1.3.14",
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -12,6 +24,7 @@
     "insights-site": "node --run build && node dist/scripts/build-insights-site.js",
     "debug-run": "node --run build && node dist/scripts/debug-run.js",
     "autoresearch-smoke": "node --run build && node dist/scripts/autoresearch-smoke.js",
+    "ollama-smoke": "node --run build && node dist/scripts/ollama-smoke.js",
     "complex-smoke": "node --run build && node dist/scripts/complex-real-smoke.js",
     "validate": "node --run build && node --run test && node --run smoke"
   },

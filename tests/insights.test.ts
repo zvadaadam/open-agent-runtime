@@ -60,9 +60,17 @@ test("builds a static workflow insights site from run artifacts", async () => {
   assert.ok(html.includes("workflow-evidence"), "rendered HTML must include the workflow-evidence provenance section");
   assert.ok(html.includes("Provenance"), "provenance section must contain the label text");
   assert.match(html, /mock/, "provenance section must surface the adapter name");
+  // Trigger.dev-inspired execution trace appears before raw technical details.
+  assert.ok(html.includes("run-trace"), "rendered HTML must include the product-level Run Trace section");
+  assert.ok(html.includes("trace-phase-card"), "Run Trace must render phase cards");
+  assert.ok(html.includes("trace-flow"), "Run Trace must include the execution summary strip");
+  const workflowEvidenceSectionIndex = indexOfRequired(html, '<div class="workflow-evidence">');
+  const runTraceIndex = indexOfRequired(html, '<section class="run-trace"');
+  assert.ok(workflowEvidenceSectionIndex < runTraceIndex, "Run Trace must appear after provenance evidence");
   // Product hero appears before technical trace details (outcome-first ordering)
   const traceDetailsIndex = indexOfRequired(html, '<details class="trace-details">');
   assert.ok(productHeroIndex < traceDetailsIndex, "product-hero must appear before trace-details in the HTML");
+  assert.ok(runTraceIndex < traceDetailsIndex, "Run Trace must appear before raw technical trace details");
   // Runtime Diagnostics section is wrapped in a collapsible <details> block
   assert.ok(html.includes("Runtime Diagnostics"), "doctor section must be labelled Runtime Diagnostics");
   assert.ok(html.includes("<details"), "trace-details must render as a collapsible <details> element");
@@ -168,9 +176,15 @@ test("generated autoresearch run keeps case-file before decisions and data for t
   const caseFileIndex = indexOfRequired(html, '<section class="case-file"');
   const decisionBoardIndex = indexOfRequired(html, '<div class="decision-board">');
   const workflowEvidenceIndex = indexOfRequired(html, '<div class="workflow-evidence">');
+  const runTraceIndex = indexOfRequired(html, '<section class="run-trace"');
+  const traceDetailsIndex = indexOfRequired(html, '<details class="trace-details">');
   assert.ok(productHeroIndex < caseFileIndex, "case-file must appear after product-hero");
   assert.ok(caseFileIndex < decisionBoardIndex, "case-file must appear before decision-board");
   assert.ok(caseFileIndex < workflowEvidenceIndex, "case-file must appear before workflow-evidence");
+  assert.ok(workflowEvidenceIndex < runTraceIndex, "Run Trace must appear after workflow evidence");
+  assert.ok(runTraceIndex < traceDetailsIndex, "Run Trace must appear before collapsible raw traces");
+  assert.ok(html.includes("Run Trace"), "generated HTML must include Run Trace label");
+  assert.ok(html.includes("trace-phase-list"), "Run Trace must include phase grouping");
   assert.ok(!html.includes("<details open"), "technical trace and corpus must stay collapsed by default");
 });
 

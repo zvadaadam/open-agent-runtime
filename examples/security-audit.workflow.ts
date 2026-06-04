@@ -17,7 +17,7 @@ export default async function run(ctx: {
   artifact(name: string, value: unknown): Promise<{ name: string; path: string }>;
   workflow<T = unknown>(harnessPath: string, args?: Record<string, string>): Promise<T>;
 }) {
-  const topic = ctx.args.topic ?? "Agent Runtime";
+  const topic = ctx.args.topic ?? "Open Agent Worfklow";
   const childHarness = ctx.args.childHarness ?? "dist/examples/child-check.workflow.js";
 
   await ctx.phase("Discover");
@@ -41,7 +41,7 @@ export default async function run(ctx: {
     inventory.items,
     (item) =>
       ctx.agent<string>(
-        `Review ${item} for risks in the Agent Runtime design. Return one concise finding.`,
+        `Review ${item} for risks in the Open Agent Worfklow design. Return one concise finding.`,
         { label: `review-${item}` },
       ),
     (review) =>

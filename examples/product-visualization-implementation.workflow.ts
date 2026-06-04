@@ -59,7 +59,7 @@ export default async function run(ctx: WorkflowContextLike) {
   const [productLead, designLead, technicalLead] = await ctx.parallel([
     () => ctx.agent<string>(
       [
-        "You are the product lead for Agent Runtime.",
+        "You are the product lead for Open Agent Worfklow.",
         "Inspect the current implementation and say what visible proof is still missing for a user who expects the workflow to own the work.",
         "Return a concise implementation acceptance checklist.",
         "Limit the answer to 8 bullets and cite exact files/functions where possible.",
@@ -110,7 +110,7 @@ export default async function run(ctx: WorkflowContextLike) {
   await ctx.phase("Implement");
   const implementation = await ctx.agent<string>(
     [
-      "You are the implementation agent inside Agent Runtime. You are allowed to edit files.",
+      "You are the implementation agent inside Open Agent Worfklow. You are allowed to edit files.",
       "Implement the smallest durable change that satisfies the brief and lead feedback.",
       "",
       "Required implementation outcome:",

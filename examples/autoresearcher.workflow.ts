@@ -19,7 +19,7 @@ export default async function run(ctx: {
   parallel<T>(tasks: Array<() => Promise<T>>, options?: { concurrency?: number }): Promise<T[]>;
   artifact(name: string, value: unknown): Promise<{ name: string; path: string }>;
 }) {
-  const topic = ctx.args.topic ?? "Agent Runtime workflow quality";
+  const topic = ctx.args.topic ?? "Open Agent Worfklow workflow quality";
   const iterations = clamp(intArg(ctx.args.iterations, 3), 1, 8);
   const population = clamp(intArg(ctx.args.population, 3), 1, 6);
   const minDelta = numberArg(ctx.args.minDelta, 0.005);

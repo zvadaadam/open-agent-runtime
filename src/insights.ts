@@ -102,7 +102,7 @@ export interface WorkflowProductCard {
 
 export interface WorkflowProductView {
   kind: "autoresearch" | "review" | "generic";
-  status: "succeeded" | "inconclusive" | "failed";
+  status: "succeeded" | "inconclusive" | "failed" | "running";
   headline: string;
   subhead: string;
   metrics: WorkflowProductMetric[];
@@ -110,9 +110,18 @@ export interface WorkflowProductView {
   nextAction: string;
 }
 
+export interface WorkflowArtifactRef {
+  name: string;
+  path: string;
+  seq: number;
+  time: string;
+  invocation: number;
+}
+
 export interface WorkflowRunInsight {
   runId: string;
   runDir: string;
+  status: "running" | "completed" | "failed";
   harness: string;
   adapter: string;
   startedAt: string;
@@ -133,7 +142,7 @@ export interface WorkflowRunInsight {
   cachedAgents: number;
   rawAdapterEvents: number;
   artifacts: number;
-  artifactRefs: Array<{ name: string; path: string }>;
+  artifactRefs: WorkflowArtifactRef[];
   totalTokens: number;
   finalPreview: string;
   debug: WorkflowRunDebug;
@@ -167,6 +176,10 @@ interface ArtifactPayload {
   path: string;
   data: unknown;
 }
+
+type TraceStep =
+  | { kind: "agent"; seq: number; value: WorkflowAgentSpan }
+  | { kind: "artifact"; seq: number; value: WorkflowArtifactRef };
 
 export async function buildWorkflowInsightsSite(
   options: WorkflowInsightsOptions,
@@ -264,15 +277,22 @@ function toRunInsight(
   const phaseMarkers = annotatedEvents.flatMap((entry) => entry.event.type === "phase"
     ? [{ name: entry.event.name, seq: entry.seq, time: entry.time, invocation: entry.invocation }]
     : []);
-  const artifactRefs = events.flatMap((entry) => entry.event.type === "artifact"
-    ? [{ name: entry.event.name, path: entry.event.path }]
+  const artifactRefs = annotatedEvents.flatMap((entry) => entry.event.type === "artifact"
+    ? [{ name: entry.event.name, path: entry.event.path, seq: entry.seq, time: entry.time, invocation: entry.invocation }]
     : []);
   const eventMarkers = annotatedEvents.map(toEventMarker);
   const agents = buildAgentSpans(annotatedEvents);
+  const explicitStatus = stringValue(summary.status, "");
+  const hasFinal = summary.final !== null && summary.final !== undefined;
+  const failed = explicitStatus === "failed" || events.some((entry) => entry.event.type === "task_failed");
+  const completed = explicitStatus === "completed"
+    || events.some((entry) => entry.event.type === "workflow_completed")
+    || (explicitStatus === "" && hasFinal);
 
   const run: Omit<WorkflowRunInsight, "debug" | "product"> = {
     runId: stringValue(summary.runId, path.basename(runDir)),
     runDir,
+    status: failed ? "failed" : completed ? "completed" : "running",
     harness: stringValue(harness.name, "unknown"),
     adapter: stringValue(adapter.id, inferAdapter(summary, events)),
     startedAt,
@@ -397,11 +417,12 @@ function buildReviewProductView(
 
 function buildGenericProductView(run: Omit<WorkflowRunInsight, "debug" | "product">): WorkflowProductView {
   const failed = run.agents.filter((agent) => agent.status === "failed").length;
-  const status = failed > 0 ? "failed" : "succeeded";
+  const running = run.status === "running";
+  const status = running ? "running" : failed > 0 ? "failed" : "succeeded";
   return {
     kind: "generic",
     status,
-    headline: `${run.harness} completed on ${run.adapter}`,
+    headline: running ? `${run.harness} running on ${run.adapter}` : `${run.harness} completed on ${run.adapter}`,
     subhead: `${run.agentCompletions} completed agent lane(s), ${run.cachedAgents} cache replay lane(s), ${run.artifacts} artifact(s).`,
     metrics: [
       { label: "Agents", value: String(run.agentCompletions), hint: `${run.cachedAgents} cached`, tone: failed > 0 ? "bad" : "good" },
@@ -415,7 +436,9 @@ function buildGenericProductView(run: Omit<WorkflowRunInsight, "debug" | "produc
       metric: "phase",
       detail: "Workflow control-flow milestone.",
     })),
-    nextAction: failed > 0 ? "Inspect failed agent lanes in the technical trace." : "Open technical trace only when you need event-level evidence.",
+    nextAction: running
+      ? "Keep this page open; the run viewer refreshes as new events arrive."
+      : failed > 0 ? "Inspect failed agent lanes in the technical trace." : "Open technical trace only when you need event-level evidence.",
   };
 }
 
@@ -648,7 +671,7 @@ function countEventKinds(markers: WorkflowEventMarker[]): WorkflowEventCount[] {
     .filter((item) => item.count > 0);
 }
 
-function renderInsightsHtml(report: WorkflowInsightsReport): string {
+export function renderInsightsHtml(report: WorkflowInsightsReport): string {
   const cacheTotal = report.totals.cacheHits + report.totals.cacheMisses;
   const cacheRate = cacheTotal === 0 ? 0 : Math.round((report.totals.cacheHits / cacheTotal) * 100);
   const maxDuration = Math.max(1, ...report.runs.map((run) => run.durationMs));
@@ -738,6 +761,7 @@ function renderInsightsHtml(report: WorkflowInsightsReport): string {
     .run-button[data-status="succeeded"] { box-shadow: inset 3px 0 0 var(--green); }
     .run-button[data-status="inconclusive"] { box-shadow: inset 3px 0 0 var(--amber); }
     .run-button[data-status="failed"] { box-shadow: inset 3px 0 0 var(--red); }
+    .run-button[data-status="running"] { box-shadow: inset 3px 0 0 var(--teal); }
     .run-button[aria-selected="true"] {
       border-color: var(--blue);
       box-shadow: inset 4px 0 0 var(--blue);
@@ -816,6 +840,7 @@ function renderInsightsHtml(report: WorkflowInsightsReport): string {
     .status-pill.succeeded { color: var(--green); background: #effaf6; border-color: #a8d7c6; }
     .status-pill.inconclusive { color: var(--amber); background: #fff8ed; border-color: #e6c99b; }
     .status-pill.failed { color: var(--red); background: #fff4f3; border-color: #f0b7b3; }
+    .status-pill.running { color: var(--teal); background: #effbfc; border-color: #a7dce2; }
     .product-title h2 {
       margin: 0;
       font-size: 24px;
@@ -971,6 +996,168 @@ function renderInsightsHtml(report: WorkflowInsightsReport): string {
     }
     .evidence-badge.real { border-color: #a8d7c6; background: #effaf6; color: var(--green); }
     .evidence-badge.mock { opacity: .75; }
+    .run-trace {
+      display: grid;
+      gap: 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      padding: 14px;
+    }
+    .run-trace-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .run-trace-title {
+      display: grid;
+      gap: 5px;
+      min-width: 0;
+    }
+    .run-trace-title h2 {
+      margin: 0;
+      font-size: 17px;
+    }
+    .run-trace-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .trace-flow {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #f8fafc;
+    }
+    .trace-flow-item {
+      display: grid;
+      gap: 3px;
+      padding: 9px 10px;
+      border-right: 1px solid var(--line);
+      min-width: 0;
+    }
+    .trace-flow-item:last-child { border-right: 0; }
+    .trace-flow-item strong {
+      color: var(--charcoal);
+      font-size: 12px;
+    }
+    .trace-flow-item span {
+      color: var(--muted);
+      font-size: 11px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .trace-phase-list {
+      position: relative;
+      display: grid;
+      gap: 10px;
+    }
+    .trace-phase-list::before {
+      content: "";
+      position: absolute;
+      left: 17px;
+      top: 12px;
+      bottom: 12px;
+      width: 2px;
+      background: var(--line);
+    }
+    .trace-phase-card {
+      position: relative;
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr);
+      gap: 10px;
+      min-width: 0;
+    }
+    .trace-phase-index {
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--charcoal);
+      font-weight: 740;
+      font-size: 12px;
+    }
+    .trace-phase-main {
+      min-width: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fbfcfe;
+      padding: 10px;
+    }
+    .trace-phase-card.completed .trace-phase-main,
+    .trace-phase-card.cached .trace-phase-main { border-left: 3px solid var(--green); }
+    .trace-phase-card.running .trace-phase-main { border-left: 3px solid var(--teal); }
+    .trace-phase-card.failed .trace-phase-main { border-left: 3px solid var(--red); }
+    .trace-phase-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+    .trace-phase-head h3 {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+    .trace-phase-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px 8px;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .trace-step-list {
+      display: grid;
+      gap: 6px;
+      margin-top: 9px;
+    }
+    .trace-step {
+      display: grid;
+      grid-template-columns: minmax(150px, .62fr) minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      min-width: 0;
+      padding: 7px 0;
+      border-top: 1px solid #e8edf4;
+    }
+    .trace-step:first-child { border-top: 0; padding-top: 0; }
+    .trace-step-name {
+      min-width: 0;
+      color: var(--charcoal);
+      font-size: 13px;
+      font-weight: 650;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .trace-step-kind {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    .trace-step-evidence {
+      min-width: 0;
+      color: var(--muted);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .trace-details {
       border: 1px solid var(--line);
       border-radius: 8px;
@@ -1253,7 +1440,9 @@ function renderInsightsHtml(report: WorkflowInsightsReport): string {
     @media (max-width: 980px) {
       header { padding: 22px 18px 16px; }
       main { padding: 16px; }
-	      .layout, .composition, .run-summary, .doctor-grid, .product-hero, .product-metrics, .case-steps { grid-template-columns: 1fr; }
+	      .layout, .composition, .run-summary, .doctor-grid, .product-hero, .product-metrics, .case-steps, .trace-flow, .trace-step { grid-template-columns: 1fr; }
+      .trace-flow-item { border-right: 0; border-bottom: 1px solid var(--line); }
+      .trace-flow-item:last-child { border-bottom: 0; }
       .overview-row { grid-template-columns: 1fr; gap: 6px; }
       .phase-rail, .agent-row { grid-template-columns: 140px minmax(420px, 1fr); }
       .agent-table { display: block; overflow-x: auto; }
@@ -1263,7 +1452,7 @@ function renderInsightsHtml(report: WorkflowInsightsReport): string {
 <body>
   <header>
     <h1>Workflow Run Review</h1>
-    <p class="subhead">Outcome-first runtime review for Agent Runtime workflows. Start with the selected run's result, inspect the decision loop, then expand the technical trace only when the evidence needs debugging.</p>
+    <p class="subhead">Outcome-first runtime review for Open Agent Worfklow workflows. Start with the selected run's result, inspect the decision loop, then expand the technical trace only when the evidence needs debugging.</p>
   </header>
   <main>
     <section class="layout">
@@ -1313,8 +1502,8 @@ function renderInsightsHtml(report: WorkflowInsightsReport): string {
   </main>
   <script id="workflow-insights-data" type="application/json">${dataJson}</script>
   <script>
-    const report = JSON.parse(document.getElementById("workflow-insights-data").textContent);
-    const selected = new URLSearchParams(location.search).get("run") || ${JSON.stringify(defaultRun?.runId ?? "")};
+    let report = JSON.parse(document.getElementById("workflow-insights-data").textContent);
+    let selected = new URLSearchParams(location.search).get("run") || ${JSON.stringify(defaultRun?.runId ?? "")};
     const runList = document.getElementById("run-list");
     const selectedRuntime = document.getElementById("selected-runtime");
 
@@ -1344,6 +1533,7 @@ function renderInsightsHtml(report: WorkflowInsightsReport): string {
     function activate(runId, updateUrl = true) {
       const run = report.runs.find((item) => item.runId === runId) || report.runs[report.runs.length - 1];
       if (!run) return;
+      selected = run.runId;
       selectedRuntime.innerHTML = renderSelectedRun(run);
       for (const button of runList.querySelectorAll("button[data-run-id]")) {
         button.setAttribute("aria-selected", String(button.dataset.runId === run.runId));
@@ -1355,10 +1545,38 @@ function renderInsightsHtml(report: WorkflowInsightsReport): string {
       }
     }
 
+    function renderRunButton(run) {
+      const real = run.adapter !== "mock";
+      const primaryMetric = run.product && run.product.metrics ? run.product.metrics[0] : null;
+      return '<button class="run-button" type="button" data-run-id="' + escapeHtml(run.runId) + '" data-status="' + escapeHtml(run.product.status) + '" aria-selected="false">' +
+        '<div class="run-heading"><div><h3>' + escapeHtml(run.harness) + '</h3><div class="hint"><code>' + escapeHtml(run.runId) + '</code></div></div>' +
+        '<span class="status-pill ' + escapeHtml(run.product.status) + '">' + escapeHtml(run.product.status) + '</span></div>' +
+        '<div class="run-outcome">' + escapeHtml(run.product.headline) + '</div>' +
+        '<div class="run-meta"><span>' + (primaryMetric ? escapeHtml(primaryMetric.label) + ' ' + escapeHtml(primaryMetric.value) : run.agentCompletions + ' agents') + '</span>' +
+        '<span>' + formatDuration(run.durationMs) + '</span><span class="badge ' + (real ? "real" : "") + '">' + escapeHtml(run.adapter) + '</span></div></button>';
+    }
+
+    function renderRunList() {
+      runList.innerHTML = report.runs.map(renderRunButton).join("");
+    }
+
     runList.addEventListener("click", (event) => {
       const button = event.target.closest("button[data-run-id]");
       if (button) activate(button.dataset.runId);
     });
+
+    async function refreshReport() {
+      if (location.protocol === "file:") return;
+      try {
+        const response = await fetch("/api/insights", { cache: "no-store" });
+        if (!response.ok) return;
+        report = await response.json();
+        renderRunList();
+        activate(selected, false);
+      } catch {
+        // Static exports and stopped local servers should stay readable.
+      }
+    }
 
     function renderSelectedRun(run) {
       const maxEventCount = Math.max(1, ...run.eventCounts.map((item) => item.count));
@@ -1367,6 +1585,7 @@ function renderInsightsHtml(report: WorkflowInsightsReport): string {
         \${renderCaseFile(run)}
         \${renderDecisionBoard(run)}
         \${renderWorkflowEvidence(run)}
+        \${renderRunTrace(run)}
         \${renderDoctorSection(run)}
         <details class="trace-details">
           <summary>[\${escapeHtml(run.adapter)}] Technical Trace <span class="hint">\${formatNumber(run.events)} events · \${run.agents.length} lanes · \${run.artifacts} artifacts</span></summary>
@@ -1565,6 +1784,112 @@ function renderInsightsHtml(report: WorkflowInsightsReport): string {
       \`;
     }
 
+    function renderRunTrace(run) {
+      const phases = buildTracePhases(run);
+      const failed = run.agents.filter((agent) => agent.status === "failed").length;
+      const cached = run.agents.filter((agent) => agent.status === "cached").length;
+      const completed = run.agents.filter((agent) => agent.status === "completed").length;
+      return \`
+        <section class="run-trace" aria-label="Run Trace">
+          <div class="run-trace-head">
+            <div class="run-trace-title">
+              <h2>Run Trace</h2>
+              <div class="run-trace-meta">
+                <span><code>\${escapeHtml(run.runId)}</code></span>
+                <span>\${escapeHtml(run.status)}</span>
+                <span>\${formatDuration(run.durationMs)}</span>
+                <span>\${run.phases.length || phases.length} phase\${(run.phases.length || phases.length) === 1 ? "" : "s"}</span>
+              </div>
+            </div>
+            <span class="status-pill \${escapeHtml(run.product.status || run.status)}">\${escapeHtml(run.product.status || run.status)}</span>
+          </div>
+          <div class="trace-flow" aria-label="Execution summary">
+            <div class="trace-flow-item"><strong>Start</strong><span>\${escapeHtml(run.startedAt)}</span></div>
+            <div class="trace-flow-item"><strong>Workers</strong><span>\${completed} completed · \${cached} cached · \${failed} failed</span></div>
+            <div class="trace-flow-item"><strong>Evidence</strong><span>\${run.rawAdapterEvents} raw events · \${run.artifacts} artifacts</span></div>
+            <div class="trace-flow-item"><strong>Finish</strong><span>\${escapeHtml(run.completedAt)}</span></div>
+          </div>
+          <div class="trace-phase-list">
+            \${phases.map((phase, index) => renderTracePhase(phase, index)).join("")}
+          </div>
+        </section>
+      \`;
+    }
+
+    function buildTracePhases(run) {
+      const markers = run.phaseMarkers.length
+        ? run.phaseMarkers
+        : [{ name: "Execution", seq: 1, time: run.startedAt, invocation: 1 }];
+      return markers.map((phase, index) => {
+        const next = markers.slice(index + 1).find((item) => item.invocation === phase.invocation);
+        const endSeq = next ? next.seq - 1 : run.maxSeq;
+        const agents = run.agents.filter((agent) => agent.invocation === phase.invocation && agent.startSeq >= phase.seq && agent.startSeq <= endSeq);
+        const artifacts = (run.artifactRefs || []).filter((artifact) => artifact.invocation === phase.invocation && artifact.seq >= phase.seq && artifact.seq <= endSeq);
+        const failed = agents.some((agent) => agent.status === "failed");
+        const running = agents.some((agent) => agent.status === "running");
+        const cached = agents.length > 0 && agents.every((agent) => agent.status === "cached");
+        const status = failed ? "failed" : running ? "running" : cached ? "cached" : "completed";
+        return { ...phase, endSeq, agents, artifacts, status };
+      });
+    }
+
+    function renderTracePhase(phase, index) {
+      const duplicateHint = phase.invocation > 1 ? " · replay " + phase.invocation : "";
+      const steps = [
+        ...phase.agents.map((agent) => ({ kind: "agent", seq: agent.startSeq, value: agent })),
+        ...phase.artifacts.map((artifact) => ({ kind: "artifact", seq: artifact.seq, value: artifact })),
+      ].sort((a, b) => a.seq - b.seq);
+      const stepRows = steps.length
+        ? steps.map(renderTraceStep).join("")
+        : '<div class="trace-step"><div class="trace-step-name">No worker step</div><div class="trace-step-evidence">phase marker only</div><span class="badge">empty</span></div>';
+      return \`
+        <article class="trace-phase-card \${escapeHtml(phase.status)}">
+          <div class="trace-phase-index">\${index + 1}</div>
+          <div class="trace-phase-main">
+            <div class="trace-phase-head">
+              <h3>\${escapeHtml(phase.name)}\${duplicateHint}</h3>
+              <span class="badge \${phase.status === "failed" ? "fail" : phase.status === "cached" ? "cache" : ""}">\${escapeHtml(phase.status)}</span>
+            </div>
+            <div class="trace-phase-stats">
+              <span>seq \${phase.seq}–\${phase.endSeq}</span>
+              <span>\${phase.agents.length} agent\${phase.agents.length === 1 ? "" : "s"}</span>
+              <span>\${phase.artifacts.length} artifact\${phase.artifacts.length === 1 ? "" : "s"}</span>
+            </div>
+            <div class="trace-step-list">\${stepRows}</div>
+          </div>
+        </article>
+      \`;
+    }
+
+    function renderTraceStep(step) {
+      if (step.kind === "artifact") {
+        const artifact = step.value;
+        return \`
+          <div class="trace-step">
+            <div>
+              <div class="trace-step-kind">Artifact</div>
+              <div class="trace-step-name" title="\${escapeHtml(artifact.path)}">\${escapeHtml(artifact.name)}</div>
+            </div>
+            <div class="trace-step-evidence">seq \${artifact.seq} · durable output</div>
+            <span class="badge cache">artifact</span>
+          </div>
+        \`;
+      }
+
+      const agent = step.value;
+      const badgeClass = agent.status === "cached" ? "cache" : agent.status === "failed" ? "fail" : "";
+      return \`
+        <div class="trace-step">
+          <div>
+            <div class="trace-step-kind">Agent</div>
+            <div class="trace-step-name" title="\${escapeHtml(agent.label)}">\${escapeHtml(agent.label)}</div>
+          </div>
+          <div class="trace-step-evidence">\${agentDurationLabel(agent)} · \${agent.rawEvents} raw · \${agent.toolCalls} tools · \${formatNumber(agent.tokens)} tokens</div>
+          <span class="badge \${badgeClass}">\${escapeHtml(agent.status)}</span>
+        </div>
+      \`;
+    }
+
     function renderDoctor(debug) {
       if (!debug) return "";
       return \`
@@ -1643,6 +1968,9 @@ function renderInsightsHtml(report: WorkflowInsightsReport): string {
     }
 
     activate(selected, false);
+    if (location.protocol !== "file:") {
+      window.setInterval(refreshReport, 1500);
+    }
   </script>
 </body>
 </html>`;
@@ -1739,7 +2067,116 @@ function renderSelectedRun(run: WorkflowRunInsight): string {
     <span class="evidence-badge">${run.artifacts} artifact${run.artifacts === 1 ? "" : "s"} · ${run.rawAdapterEvents} raw event${run.rawAdapterEvents === 1 ? "" : "s"}</span>
     <span class="evidence-badge">${run.agentCompletions} agent${run.agentCompletions === 1 ? "" : "s"} completed${cacheNote}</span>
   </div>
+  ${renderRunTrace(run)}
   <p class="empty">Loading interactive runtime view...</p>`;
+}
+
+function renderRunTrace(run: WorkflowRunInsight): string {
+  const phases = buildTracePhases(run);
+  const failed = run.agents.filter((agent) => agent.status === "failed").length;
+  const cached = run.agents.filter((agent) => agent.status === "cached").length;
+  const completed = run.agents.filter((agent) => agent.status === "completed").length;
+  return `<section class="run-trace" aria-label="Run Trace">
+    <div class="run-trace-head">
+      <div class="run-trace-title">
+        <h2>Run Trace</h2>
+        <div class="run-trace-meta">
+          <span><code>${escapeHtml(run.runId)}</code></span>
+          <span>${escapeHtml(run.status)}</span>
+          <span>${formatDuration(run.durationMs)}</span>
+          <span>${run.phases.length || phases.length} phase${(run.phases.length || phases.length) === 1 ? "" : "s"}</span>
+        </div>
+      </div>
+      <span class="status-pill ${escapeHtml(run.product.status || run.status)}">${escapeHtml(run.product.status || run.status)}</span>
+    </div>
+    <div class="trace-flow" aria-label="Execution summary">
+      <div class="trace-flow-item"><strong>Start</strong><span>${escapeHtml(run.startedAt)}</span></div>
+      <div class="trace-flow-item"><strong>Workers</strong><span>${completed} completed · ${cached} cached · ${failed} failed</span></div>
+      <div class="trace-flow-item"><strong>Evidence</strong><span>${run.rawAdapterEvents} raw events · ${run.artifacts} artifacts</span></div>
+      <div class="trace-flow-item"><strong>Finish</strong><span>${escapeHtml(run.completedAt)}</span></div>
+    </div>
+    <div class="trace-phase-list">
+      ${phases.map((phase, index) => renderTracePhase(phase, index)).join("")}
+    </div>
+  </section>`;
+}
+
+function buildTracePhases(run: WorkflowRunInsight): Array<WorkflowPhaseMarker & {
+  endSeq: number;
+  agents: WorkflowAgentSpan[];
+  artifacts: WorkflowArtifactRef[];
+  status: "completed" | "failed" | "cached" | "running";
+}> {
+  const markers = run.phaseMarkers.length
+    ? run.phaseMarkers
+    : [{ name: "Execution", seq: 1, time: run.startedAt, invocation: 1 }];
+
+  return markers.map((phase, index) => {
+    const next = markers.slice(index + 1).find((item) => item.invocation === phase.invocation);
+    const endSeq = next ? next.seq - 1 : run.maxSeq;
+    const agents = run.agents.filter((agent) => agent.invocation === phase.invocation && agent.startSeq >= phase.seq && agent.startSeq <= endSeq);
+    const artifacts = run.artifactRefs.filter((artifact) => artifact.invocation === phase.invocation && artifact.seq >= phase.seq && artifact.seq <= endSeq);
+    const failed = agents.some((agent) => agent.status === "failed");
+    const running = agents.some((agent) => agent.status === "running");
+    const cached = agents.length > 0 && agents.every((agent) => agent.status === "cached");
+    const status = failed ? "failed" : running ? "running" : cached ? "cached" : "completed";
+    return { ...phase, endSeq, agents, artifacts, status };
+  });
+}
+
+function renderTracePhase(
+  phase: ReturnType<typeof buildTracePhases>[number],
+  index: number,
+): string {
+  const duplicateHint = phase.invocation > 1 ? ` · replay ${phase.invocation}` : "";
+  const steps = [
+    ...phase.agents.map((agent) => ({ kind: "agent" as const, seq: agent.startSeq, value: agent })),
+    ...phase.artifacts.map((artifact) => ({ kind: "artifact" as const, seq: artifact.seq, value: artifact })),
+  ].sort((a, b) => a.seq - b.seq);
+  const stepRows = steps.length
+    ? steps.map(renderTraceStep).join("")
+    : '<div class="trace-step"><div class="trace-step-name">No worker step</div><div class="trace-step-evidence">phase marker only</div><span class="badge">empty</span></div>';
+  return `<article class="trace-phase-card ${escapeHtml(phase.status)}">
+    <div class="trace-phase-index">${index + 1}</div>
+    <div class="trace-phase-main">
+      <div class="trace-phase-head">
+        <h3>${escapeHtml(phase.name)}${duplicateHint}</h3>
+        <span class="badge ${phase.status === "failed" ? "fail" : phase.status === "cached" ? "cache" : ""}">${escapeHtml(phase.status)}</span>
+      </div>
+      <div class="trace-phase-stats">
+        <span>seq ${phase.seq}-${phase.endSeq}</span>
+        <span>${phase.agents.length} agent${phase.agents.length === 1 ? "" : "s"}</span>
+        <span>${phase.artifacts.length} artifact${phase.artifacts.length === 1 ? "" : "s"}</span>
+      </div>
+      <div class="trace-step-list">${stepRows}</div>
+    </div>
+  </article>`;
+}
+
+function renderTraceStep(step: TraceStep): string {
+  if (step.kind === "artifact") {
+    const artifact = step.value;
+    return `<div class="trace-step">
+      <div>
+        <div class="trace-step-kind">Artifact</div>
+        <div class="trace-step-name" title="${escapeHtml(artifact.path)}">${escapeHtml(artifact.name)}</div>
+      </div>
+      <div class="trace-step-evidence">seq ${artifact.seq} · durable output</div>
+      <span class="badge cache">artifact</span>
+    </div>`;
+  }
+
+  const agent = step.value;
+  const badgeClass = agent.status === "cached" ? "cache" : agent.status === "failed" ? "fail" : "";
+  const duration = agent.status === "cached" ? "cache replay" : formatDuration(agent.durationMs);
+  return `<div class="trace-step">
+    <div>
+      <div class="trace-step-kind">Agent</div>
+      <div class="trace-step-name" title="${escapeHtml(agent.label)}">${escapeHtml(agent.label)}</div>
+    </div>
+    <div class="trace-step-evidence">${duration} · ${agent.rawEvents} raw · ${agent.toolCalls} tools · ${formatNumber(agent.tokens)} tokens</div>
+    <span class="badge ${badgeClass}">${escapeHtml(agent.status)}</span>
+  </div>`;
 }
 
 function renderCaseFile(run: WorkflowRunInsight): string {
@@ -1955,6 +2392,10 @@ function formatMetric(value: number): string {
 
 function formatCompact(value: number): string {
   return new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value);
+}
+
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat().format(value || 0);
 }
 
 function sum<T>(items: T[], pick: (item: T) => number): number {

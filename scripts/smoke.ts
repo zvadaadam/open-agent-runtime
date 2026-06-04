@@ -40,7 +40,7 @@ function runCli(label: string): void {
       "--run-id",
       "smoke",
       "--arg",
-      "topic=Open Agent Runtime",
+      "topic=Open Agent Worfklow",
       "--concurrency",
       "3",
       "--quiet",

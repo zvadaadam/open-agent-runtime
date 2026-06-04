@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "agent-runtime-mvp",
+      "name": "agent-worfklow",
       "devDependencies": {
         "@types/node": "^24.10.1",
         "typescript": "^5.9.3",

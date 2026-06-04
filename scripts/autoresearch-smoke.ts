@@ -20,7 +20,7 @@ const options = {
   runId,
   adapter: new MockAdapter(),
   args: {
-    topic: "Agent Runtime workflow orchestration",
+    topic: "Open Agent Worfklow workflow orchestration",
     iterations: "2",
     population: "2",
     baselineMetric: "2.5000",

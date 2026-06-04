@@ -1,19 +1,24 @@
 import { ClaudeCodeAdapter, discoverClaudeExecutable } from "./claude-code-adapter.js";
 import { CodexExecAdapter, discoverCodexExecutable } from "./codex-exec-adapter.js";
 import { MockAdapter } from "./mock-adapter.js";
+import { OllamaAdapter } from "./ollama-adapter.js";
 import type { AgentAdapter } from "./types.js";
 
-export type AdapterName = "mock" | "codex" | "claude";
+export type AdapterName = "mock" | "codex" | "claude" | "ollama";
 
-export function createAdapter(name: AdapterName): AgentAdapter {
+export function createAdapter(name: AdapterName, options: { model?: string } = {}): AgentAdapter {
+  const modelOptions = options.model === undefined ? {} : { model: options.model };
   if (name === "mock") {
     return new MockAdapter();
   }
   if (name === "codex") {
-    return new CodexExecAdapter();
+    return new CodexExecAdapter(modelOptions);
   }
   if (name === "claude") {
-    return new ClaudeCodeAdapter();
+    return new ClaudeCodeAdapter(modelOptions);
+  }
+  if (name === "ollama") {
+    return new OllamaAdapter(modelOptions);
   }
   assertNever(name);
 }
@@ -29,7 +34,7 @@ export function discoverRealAdapter(): AgentAdapter {
     } catch (claudeError) {
       throw new Error(
         [
-          "No real Agent Runtime backend is usable.",
+          "No real Open Agent Worfklow backend is usable.",
           error instanceof Error ? error.message : String(error),
           claudeError instanceof Error ? claudeError.message : String(claudeError),
         ].join(" "),

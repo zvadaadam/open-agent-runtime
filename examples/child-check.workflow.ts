@@ -9,7 +9,7 @@ export default async function run(ctx: {
   phase(name: string): Promise<void>;
   agent<T = unknown>(prompt: string, options?: { label?: string }): Promise<T>;
 }) {
-  const topic = ctx.args.topic ?? "Agent Runtime";
+  const topic = ctx.args.topic ?? "Open Agent Worfklow";
   await ctx.phase("Child Check");
   const check = await ctx.agent<string>(
     `Run a nested harness check for ${topic} and confirm the parent workflow can compose child workflows.`,

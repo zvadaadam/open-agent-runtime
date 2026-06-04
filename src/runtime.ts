@@ -47,6 +47,26 @@ export async function runWorkflow(options: WorkflowRunOptions): Promise<Workflow
 
   const harness = await loadHarness(options.harnessPath);
   await emit({ type: "workflow_started", runId, harness: harness.meta });
+  const summaryBase = {
+    runId,
+    harness: harness.meta,
+    adapter: {
+      id: adapter.id,
+      displayName: adapter.displayName,
+      capabilities: adapter.capabilities,
+    },
+    runDir,
+    eventsPath: store.eventsPath,
+    journalPath: store.journalPath,
+    artifactsDir: store.artifactsDir,
+  };
+  await store.writeSummary({
+    ...summaryBase,
+    status: "running",
+    final: null,
+    cacheHits: 0,
+    cacheMisses: 0,
+  });
 
   const ctx = createContext({
     cwd,
@@ -59,26 +79,30 @@ export async function runWorkflow(options: WorkflowRunOptions): Promise<Workflow
     journalResults,
   });
 
-  const final = await executeHarness(harness, ctx);
+  let final: unknown;
+  try {
+    final = await executeHarness(harness, ctx);
+  } catch (error) {
+    await store.writeSummary({
+      ...summaryBase,
+      status: "failed",
+      final: null,
+      error: error instanceof Error ? error.message : String(error),
+      cacheHits: state.cacheHits,
+      cacheMisses: state.cacheMisses,
+    });
+    throw error;
+  }
+
   await emit({ type: "workflow_completed", runId, final, cacheHits: state.cacheHits, cacheMisses: state.cacheMisses });
 
-  const summary = {
-    runId,
-    harness: harness.meta,
-    adapter: {
-      id: adapter.id,
-      displayName: adapter.displayName,
-      capabilities: adapter.capabilities,
-    },
+  await store.writeSummary({
+    ...summaryBase,
+    status: "completed",
     final,
     cacheHits: state.cacheHits,
     cacheMisses: state.cacheMisses,
-    runDir,
-    eventsPath: store.eventsPath,
-    journalPath: store.journalPath,
-    artifactsDir: store.artifactsDir,
-  };
-  await store.writeSummary(summary);
+  });
 
   return {
     runId,
@@ -245,6 +269,6 @@ async function runWithConcurrency<T>(tasks: Array<() => Promise<T>>, concurrency
   return results;
 }
 
-function createRunId(): string {
+export function createRunId(): string {
   return new Date().toISOString().replace(/[:.]/g, "-");
 }

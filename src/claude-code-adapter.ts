@@ -187,7 +187,7 @@ function buildArgs(request: AgentRequest, model: string | undefined): string[] {
 function buildSystemPrompt(request: AgentRequest): string {
   const roleLine = request.role ? `Role: ${request.role}\n` : "";
   return [
-    "You are a worker agent called by Agent Runtime.",
+    "You are a worker agent called by Open Agent Worfklow.",
     "Return only the requested final answer. Do not edit files unless the prompt explicitly asks.",
     "Keep the answer concise and directly usable by the parent workflow.",
     `${roleLine}Task label: ${request.label}`,
