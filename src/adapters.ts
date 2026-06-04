@@ -34,7 +34,7 @@ export function discoverRealAdapter(): AgentAdapter {
     } catch (claudeError) {
       throw new Error(
         [
-          "No real Open Agent Worfklow backend is usable.",
+          "No real Open Agent Workflow backend is usable.",
           error instanceof Error ? error.message : String(error),
           claudeError instanceof Error ? claudeError.message : String(claudeError),
         ].join(" "),

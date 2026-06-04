@@ -1452,7 +1452,7 @@ export function renderInsightsHtml(report: WorkflowInsightsReport): string {
 <body>
   <header>
     <h1>Workflow Run Review</h1>
-    <p class="subhead">Outcome-first runtime review for Open Agent Worfklow workflows. Start with the selected run's result, inspect the decision loop, then expand the technical trace only when the evidence needs debugging.</p>
+    <p class="subhead">Outcome-first runtime review for Open Agent Workflow runs. Start with the selected run's result, inspect the decision loop, then expand the technical trace only when the evidence needs debugging.</p>
   </header>
   <main>
     <section class="layout">

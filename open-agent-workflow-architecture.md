@@ -1,6 +1,6 @@
-# Open Agent Worfklow
+# Open Agent Workflow
 
-Working definition: Open Agent Worfklow is a portable workflow runtime for coding agents.
+Working definition: Open Agent Workflow is a portable workflow runtime for coding agents.
 
 It is not one more agent. It is the execution layer that can run a harness. A
 harness is the task-specific workflow program: the thing that says "fan out over
@@ -10,7 +10,7 @@ their outputs".
 
 In that model:
 
-- Open Agent Worfklow = the scheduler, journal, sandbox, event stream, budgets, and
+- Open Agent Workflow = the scheduler, journal, sandbox, event stream, budgets, and
   adapter protocol.
 - Harness = the workflow script or graph that describes the process.
 - Agent adapter = the driver that knows how to run Claude Code, Codex, Cursor,
@@ -23,7 +23,7 @@ enough control surface to run as a worker.
 
 ## Why This Name Works
 
-"Open Agent Worfklow" is broad, but that is also the point. It names the layer that is
+"Open Agent Workflow" is broad, but that is also the point. It names the layer that is
 missing between agent products and workflow frameworks.
 
 Most existing tools bundle these concerns together:
@@ -35,12 +35,12 @@ Most existing tools bundle these concerns together:
 - Cursor CLI, Pi, and Codex expose agent runtimes through CLI, SDK, JSON/RPC, or
   MCP-like interfaces.
 
-Open Agent Worfklow would be the neutral layer:
+Open Agent Workflow would be the neutral layer:
 
 ```text
 user goal
   -> planner or saved harness
-  -> Open Agent Worfklow
+  -> Open Agent Workflow
   -> adapter: claude | codex | cursor | pi | openai-agents | local-cli
   -> worker agent runs
   -> journal + events + artifacts
@@ -49,7 +49,7 @@ user goal
 
 The useful subtitle would be:
 
-> Open Agent Worfklow: portable workflow runtime for coding agents.
+> Open Agent Workflow: portable workflow runtime for coding agents.
 
 ## What Claude Code Dynamic Workflows Are Doing
 
@@ -89,7 +89,7 @@ deterministic orchestration script with a tiny injected SDK.
 
 ## Core Design
 
-Open Agent Worfklow should copy the good parts of Claude's dynamic workflow design,
+Open Agent Workflow should copy the good parts of Claude's dynamic workflow design,
 but make them portable.
 
 ### 1. Runtime Core
@@ -228,7 +228,7 @@ type AgentEvent =
 ```
 
 This is what makes a workflow UI portable. Claude, Codex, Cursor, and Pi all
-emit different native events, but Open Agent Worfklow can show one shared view:
+emit different native events, but Open Agent Workflow can show one shared view:
 phases, workers, tool calls, edits, approvals, tokens, and outputs.
 
 ### 5. Journal And Replay
@@ -319,7 +319,7 @@ Available surfaces from the local official Codex manual:
 
 Best adapter path:
 
-1. Use the Codex SDK for direct programmatic control when Open Agent Worfklow runs in
+1. Use the Codex SDK for direct programmatic control when Open Agent Workflow runs in
    Python or TypeScript.
 2. Use app-server when building a rich UI that needs streamed events, approvals,
    threads, and item-level updates.
@@ -331,7 +331,7 @@ Verdict: strong first-class adapter target.
 ### OpenAI Agents SDK
 
 The Agents SDK is more of an orchestration SDK than a coding-agent process, but
-it is still useful inside Open Agent Worfklow.
+it is still useful inside Open Agent Workflow.
 
 Useful pieces:
 
@@ -347,7 +347,7 @@ Best adapter path:
 - Use it as an in-process adapter for non-coding workers, reviewers, judges, and
   synthesis agents.
 - Use it as a manager layer that calls Codex through Codex MCP.
-- Export Open Agent Worfklow spans into Agents SDK tracing if the project wants the
+- Export Open Agent Workflow spans into Agents SDK tracing if the project wants the
   OpenAI traces dashboard.
 
 Verdict: excellent for generic workers and manager agents; not by itself a full
@@ -370,7 +370,7 @@ Best adapter path:
 
 - Spawn `cursor-agent -p --output-format stream-json ...`.
 - Parse NDJSON.
-- Convert system, assistant, tool_call, and result events into Open Agent Worfklow
+- Convert system, assistant, tool_call, and result events into Open Agent Workflow
   events.
 - Use `--resume` when continuing prior session IDs.
 
@@ -390,10 +390,10 @@ Official docs describe:
 
 Best adapter path:
 
-- Use the TypeScript SDK when Open Agent Worfklow runs in Node.
+- Use the TypeScript SDK when Open Agent Workflow runs in Node.
 - Use `pi --mode rpc --no-session` for language-agnostic process isolation.
-- Map Pi session events to Open Agent Worfklow events.
-- Optionally implement Open Agent Worfklow itself as a Pi extension, but that would
+- Map Pi session events to Open Agent Workflow events.
+- Optionally implement Open Agent Workflow itself as a Pi extension, but that would
   make Pi the host rather than just one adapter.
 
 Verdict: strong adapter target, especially for OSS experimentation.
@@ -406,7 +406,7 @@ LangGraph is an orchestration framework and runtime for stateful long-running
 agents. It already has graphs, persistence, durable execution, interrupts, and
 human-in-the-loop patterns.
 
-Open Agent Worfklow should not try to beat LangGraph as a general graph framework.
+Open Agent Workflow should not try to beat LangGraph as a general graph framework.
 The better niche is:
 
 - coding-agent focused,
@@ -420,15 +420,15 @@ The better niche is:
 Potential integration:
 
 - LangGraph can be one harness type.
-- Open Agent Worfklow can call a LangGraph graph as a workflow step.
-- LangGraph nodes can call Open Agent Worfklow workers.
+- Open Agent Workflow can call a LangGraph graph as a workflow step.
+- LangGraph nodes can call Open Agent Workflow workers.
 
-Verdict: adjacent, not the enemy. Open Agent Worfklow should be more like the portable
+Verdict: adjacent, not the enemy. Open Agent Workflow should be more like the portable
 execution substrate for coding-agent teams.
 
 ## Harness Types
 
-Open Agent Worfklow does not need to force one harness style.
+Open Agent Workflow does not need to force one harness style.
 
 Supported harnesses could include:
 
@@ -450,7 +450,7 @@ Build v0 in Node/TypeScript.
 Package layout:
 
 ```text
-open-agent-worfklow/
+open-agent-workflow/
   packages/
     runtime/             # scheduler, journal, harness VM, event bus
     sdk/                 # defineWorkflow, context types, schema helpers
@@ -458,14 +458,14 @@ open-agent-worfklow/
     adapter-cursor/      # cursor-agent subprocess adapter
     adapter-pi/          # Pi SDK/RPC adapter
     adapter-openai/      # OpenAI Agents SDK adapter
-    cli/                 # agent-worfklow run workflow.ts --adapter codex
+    cli/                 # agent-workflow run workflow.ts --adapter codex
     ui/                  # optional local web/TUI workflow monitor
 ```
 
 MVP command:
 
 ```bash
-agent-worfklow run ./workflows/auth-audit.ts \
+agent-workflow run ./workflows/auth-audit.ts \
   --adapter codex \
   --cwd /path/to/repo \
   --arg endpointGlob='src/**/*.ts' \
@@ -566,14 +566,14 @@ The open-source wedge:
 
 ## My Proposed Definition
 
-Open Agent Worfklow is:
+Open Agent Workflow is:
 
 > a deterministic, replayable orchestration runtime for spawning and supervising
 > coding-agent workers across multiple backends.
 
 A harness is:
 
-> a workflow program that runs inside Open Agent Worfklow and defines the process for a
+> a workflow program that runs inside Open Agent Workflow and defines the process for a
 > task.
 
 An adapter is:

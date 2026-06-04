@@ -1,11 +1,11 @@
 {
-  "name": "agent-worfklow",
+  "name": "@zvadaadam/agent-workflow",
   "version": "0.1.0",
   "description": "Portable workflow runtime for coding agents.",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "agent-worfklow": "./dist/src/cli.js"
+    "agent-workflow": "./dist/src/cli.js"
   },
   "exports": {
     ".": "./dist/src/index.js"

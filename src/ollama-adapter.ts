@@ -210,7 +210,7 @@ function buildChatBody(model: string, request: AgentRequest): Record<string, unk
 
 function buildMessages(request: AgentRequest): Array<{ role: "system" | "user"; content: string }> {
   const lines = [
-    "You are a worker agent called by Open Agent Worfklow.",
+    "You are a worker agent called by Open Agent Workflow.",
     "Return only the requested final answer. Do not edit files or claim to use tools.",
     "Keep the answer concise and directly usable by the parent workflow.",
     `Task label: ${request.label}`,

@@ -64,7 +64,7 @@ export default async function run(ctx: WorkflowContextLike) {
   const [product, informationDesign, frontend] = await ctx.parallel([
     () => ctx.agent<string>(
       [
-        "You are the product lead for Open Agent Worfklow.",
+        "You are the product lead for Open Agent Workflow.",
         "Inspect the current generated HTML/data and renderer source.",
         "Decide what the page is actually for. Be strict: remove or demote anything that does not help a user understand one selected workflow run.",
         "Return a concise acceptance checklist with user-visible outcomes.",
@@ -139,7 +139,7 @@ export default async function run(ctx: WorkflowContextLike) {
   await ctx.phase("Implement");
   const implementation = await ctx.agent<string>(
     [
-      "You are the implementation agent inside Open Agent Worfklow. You are allowed to edit files.",
+      "You are the implementation agent inside Open Agent Workflow. You are allowed to edit files.",
       "Implement the redesign brief. Keep the change durable and scoped.",
       "You are already running in the repository root. First orient with `pwd` and `rg --files src tests examples site`, then edit relative paths only.",
       "Do not search outside the repository. Do not run `find /`, `find /Users`, or any command that scans parent directories.",

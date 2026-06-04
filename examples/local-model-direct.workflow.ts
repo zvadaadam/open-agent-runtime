@@ -22,7 +22,7 @@ export default async function run(ctx: {
   agent<T = unknown>(prompt: string, options?: { label?: string; role?: string; schema?: unknown }): Promise<T>;
   artifact(name: string, value: unknown): Promise<{ name: string; path: string }>;
 }) {
-  const topic = ctx.args.topic ?? "local Open Agent Worfklow workflows";
+  const topic = ctx.args.topic ?? "local Open Agent Workflow runs";
   const sentinel = ctx.args.sentinel ?? "LOCAL_AGENT_RUNTIME_OK";
 
   await ctx.phase("Plain Text");
@@ -38,7 +38,7 @@ export default async function run(ctx: {
   await ctx.phase("Structured JSON");
   const structured = await ctx.agent<{ sentinel: string; summary: string; ready: boolean }>(
     [
-      `Summarize whether a direct local Ollama /api/chat worker can participate in Open Agent Worfklow workflows about ${topic}.`,
+      `Summarize whether a direct local Ollama /api/chat worker can participate in Open Agent Workflow runs about ${topic}.`,
       "Do not describe this as an OpenAI-compatible endpoint.",
       `Set sentinel to exactly "${sentinel}" and ready to true.`,
     ].join(" "),

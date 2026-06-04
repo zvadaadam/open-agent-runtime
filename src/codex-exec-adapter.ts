@@ -287,7 +287,7 @@ export function mapCodexEvent(
 function buildCodexPrompt(request: AgentRequest): string {
   const roleLine = request.role ? `Role: ${request.role}\n` : "";
   return [
-    "You are a worker agent called by Open Agent Worfklow.",
+    "You are a worker agent called by Open Agent Workflow.",
     "Return only the requested final answer. Do not edit files unless the prompt explicitly asks.",
     `${roleLine}Task label: ${request.label}`,
     "",

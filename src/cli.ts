@@ -275,8 +275,8 @@ function printEvent(record: TimedWorkflowEvent): void {
 function usage(): string {
   return [
     "Usage:",
-    "  agent-worfklow run <harness.js> [--adapter mock|codex|claude|ollama] [--model name] [--run-id id] [--runs-root dir] [--arg key=value] [--concurrency n] [--quiet] [--ui] [--port n]",
-    "  agent-worfklow serve [--runs-root dir] [--port n]",
+    "  agent-workflow run <harness.js> [--adapter mock|codex|claude|ollama] [--model name] [--run-id id] [--runs-root dir] [--arg key=value] [--concurrency n] [--quiet] [--ui] [--port n]",
+    "  agent-workflow serve [--runs-root dir] [--port n]",
   ].join("\n");
 }
 

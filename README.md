@@ -1,6 +1,6 @@
-# Open Agent Worfklow
+# Open Agent Workflow
 
-Open Agent Worfklow is a portable workflow runtime for coding agents. This repo
+Open Agent Workflow is a portable workflow runtime for coding agents. This repo
 proves the central loop without any external AI credentials: a harness runs in a
 restricted JavaScript VM, calls runtime primitives, dispatches worker calls
 through a deterministic mock adapter, writes events and artifacts, and replays
@@ -35,7 +35,7 @@ node --run build
 node dist/src/cli.js run dist/examples/security-audit.workflow.js \
   --runs-root .agent-runtime/demo-runs \
   --run-id demo \
-  --arg "topic=Open Agent Worfklow" \
+  --arg "topic=Open Agent Workflow" \
   --concurrency 3
 ```
 
@@ -128,7 +128,7 @@ node --run build
 node dist/src/cli.js run dist/examples/security-audit.workflow.js \
   --adapter mock \
   --run-id live-demo \
-  --arg "topic=Open Agent Worfklow" \
+  --arg "topic=Open Agent Workflow" \
   --ui
 ```
 
@@ -211,7 +211,7 @@ node --run build
 node dist/src/cli.js run dist/examples/autoresearcher.workflow.js \
   --runs-root .agent-runtime/autoresearch-runs \
   --run-id autoresearch-demo \
-  --arg "topic=Open Agent Worfklow orchestration" \
+  --arg "topic=Open Agent Workflow orchestration" \
   --arg "iterations=2" \
   --arg "population=2" \
   --adapter mock
