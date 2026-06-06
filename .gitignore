@@ -1,5 +1,8 @@
 dist/
+apps/*/dist/
+packages/*/dist/
 node_modules/
 .agent-runtime/
+.references/
 site/
 *.log

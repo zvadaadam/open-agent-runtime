@@ -62,7 +62,7 @@ workflows appear to be implemented roughly like this:
    workflow.
 2. The main agent writes a JavaScript workflow script.
 3. Claude Code validates the workflow metadata.
-4. Claude Code runs the script in a restricted JavaScript VM context.
+4. Claude Code runs the script in a deterministic JavaScript VM context.
 5. The script does not directly get filesystem or shell access.
 6. The runtime injects workflow primitives into the script, especially:
    `agent`, `pipeline`, `parallel`, `phase`, `log`, `workflow`, `args`, and
@@ -98,7 +98,7 @@ Responsibilities:
 
 - Load a harness.
 - Validate its metadata and declared inputs.
-- Execute the harness in a restricted deterministic environment.
+- Execute the harness in a deterministic trusted-code environment.
 - Provide primitives like `agent()`, `parallel()`, `pipeline()`, `phase()`, and
   `log()`.
 - Enforce budgets, concurrency caps, timeouts, and cancellation.
@@ -260,9 +260,11 @@ This is exactly the right idea to borrow from Claude Code dynamic workflows:
 make workflow code editable, but do not throw away completed agent work when the
 early steps are unchanged.
 
-### 6. Deterministic Workflow Sandbox
+### 6. Deterministic Workflow Harness
 
-Harness code should be restricted.
+Harness code should be deterministic and treated as trusted project code. A
+Node VM is useful for shaping the runtime surface, but it is not a hard
+untrusted-code security sandbox.
 
 Allowed:
 
@@ -452,14 +454,15 @@ Package layout:
 ```text
 open-agent-workflow/
   packages/
-    runtime/             # scheduler, journal, harness VM, event bus
+    core/                # event model, run model, insight contracts, shared types
     sdk/                 # defineWorkflow, context types, schema helpers
-    adapter-codex/       # Codex SDK/app-server adapter
-    adapter-cursor/      # cursor-agent subprocess adapter
-    adapter-pi/          # Pi SDK/RPC adapter
-    adapter-openai/      # OpenAI Agents SDK adapter
-    cli/                 # agent-workflow run workflow.ts --adapter codex
-    ui/                  # optional local web/TUI workflow monitor
+    runtime/             # scheduler, journal, harness VM, cache/replay, store
+    adapters/            # mock, Codex, Claude Code, Ollama, future providers
+    server/              # stable run API over local or cloud storage
+    viewer-static/       # static/local HTML renderer and export fallback
+    cli/                 # public @zvadaadam/agent-workflow package and binary
+  apps/
+    viewer/              # API-first product viewer app boundary
 ```
 
 MVP command:
@@ -494,7 +497,8 @@ MVP storage:
 MVP UI:
 
 - CLI live status first.
-- Web UI later.
+- Local web viewer over the same run API that cloud will eventually serve.
+- Static export should reuse the same viewer contract with embedded JSON.
 
 ## First Three Example Workflows
 

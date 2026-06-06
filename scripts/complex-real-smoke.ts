@@ -1,12 +1,12 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 
-import { CodexExecAdapter, MockAdapter, runWorkflow } from "../src/index.js";
-import { buildWorkflowInsightsSite } from "../src/insights.js";
-import { readJsonl } from "../src/store.js";
-import type { TimedWorkflowEvent } from "../src/types.js";
+import { CodexExecAdapter, MockAdapter, runWorkflow } from "@zvadaadam/agent-workflow";
+import { collectWorkflowInsights } from "@zvadaadam/agent-workflow-server";
+import { readJsonl } from "@zvadaadam/agent-workflow-runtime";
+import type { TimedWorkflowEvent } from "@zvadaadam/agent-workflow-core";
 
 const distRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const projectRoot = path.resolve(distRoot, "..");
@@ -16,7 +16,11 @@ const sentinel = "AGENT_RUNTIME_COMPLEX_SMOKE_OK";
 
 await seedMockReplay();
 await seedRealBaseline();
-const site = await buildWorkflowInsightsSite({ workspaceRoot: projectRoot });
+const report = await collectWorkflowInsights({ workspaceRoot: projectRoot });
+const dataDir = path.join(projectRoot, ".agent-runtime/complex-smoke-data");
+const dataPath = path.join(dataDir, "workflow-insights-data.json");
+await mkdir(dataDir, { recursive: true });
+await writeFile(dataPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
 
 const review = await runWorkflow({
   harnessPath: path.join(distRoot, "examples/workflow-insights-review.workflow.js"),
@@ -24,8 +28,8 @@ const review = await runWorkflow({
   runId: "workflow-insights-review",
   adapter: new CodexExecAdapter({ timeoutMs: 180_000 }),
   args: {
-    sitePath: path.relative(projectRoot, site.htmlPath),
-    dataPath: path.relative(projectRoot, site.dataPath),
+    sitePath: "apps/console",
+    dataPath: path.relative(projectRoot, dataPath),
     sentinel,
   },
   concurrency: 3,
@@ -36,7 +40,7 @@ const summary = JSON.parse(await readFile(review.summaryPath, "utf8")) as {
   final: { ok: boolean; final: string; artifact: string };
 };
 const events = await readJsonl<TimedWorkflowEvent>(path.join(review.runDir, "events.jsonl"));
-const data = JSON.parse(await readFile(site.dataPath, "utf8")) as {
+const data = JSON.parse(await readFile(dataPath, "utf8")) as {
   totals: { runs: number; cacheHits: number };
   adapters: Array<{ id: string }>;
 };
@@ -57,7 +61,7 @@ assert.ok(
   "complex smoke should capture raw Codex events",
 );
 
-console.log(`complex smoke ok: generated ${site.htmlPath} and verified it with real Codex workers`);
+console.log(`complex smoke ok: generated ${dataPath} and verified it with real Codex workers`);
 
 async function seedMockReplay(): Promise<void> {
   const harnessPath = path.join(distRoot, "examples/security-audit.workflow.js");

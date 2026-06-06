@@ -5,7 +5,7 @@ import {
   mapOllamaUsage,
   normalizeOllamaBaseUrl,
   parseOllamaStructuredContent,
-} from "../src/ollama-adapter.js";
+} from "@zvadaadam/agent-workflow-adapters";
 
 test("normalizes Ollama base URLs", () => {
   assert.equal(normalizeOllamaBaseUrl("127.0.0.1:11434/"), "http://127.0.0.1:11434");

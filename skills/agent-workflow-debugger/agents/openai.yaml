@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Workflow Debugger"
+  short_description: "Inspect and improve workflow run evidence"
+  default_prompt: "Use $agent-workflow-debugger to inspect a workflow run, diagnose issues, and improve the harness."

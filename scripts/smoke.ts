@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 
 const distRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const projectRoot = path.resolve(distRoot, "..");
-const cliPath = path.join(distRoot, "src/cli.js");
+const cliPath = path.join(projectRoot, "packages/cli/dist/bin.js");
 const harnessPath = path.join(distRoot, "examples/security-audit.workflow.js");
 const runsRoot = path.join(projectRoot, ".agent-runtime/smoke-runs");
 const runDir = path.join(runsRoot, "smoke");

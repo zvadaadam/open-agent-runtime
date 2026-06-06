@@ -1,0 +1,29 @@
+{
+  "name": "@zvadaadam/agent-workflow-server",
+  "version": "0.1.0",
+  "description": "Run API and local server for Open Agent Workflow.",
+  "license": "MIT",
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/**/*.d.ts",
+    "dist/**/*.js",
+    "dist/**/*.js.map"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@zvadaadam/agent-workflow-core": "0.1.0",
+    "@zvadaadam/agent-workflow-runtime": "0.1.0"
+  }
+}

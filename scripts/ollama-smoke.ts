@@ -3,9 +3,9 @@ import { rm, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { discoverDefaultOllamaModel, OllamaAdapter, runWorkflow } from "../src/index.js";
-import { readJsonl } from "../src/store.js";
-import type { TimedWorkflowEvent } from "../src/types.js";
+import { discoverDefaultOllamaModel, OllamaAdapter, runWorkflow } from "@zvadaadam/agent-workflow";
+import { readJsonl } from "@zvadaadam/agent-workflow-runtime";
+import type { TimedWorkflowEvent } from "@zvadaadam/agent-workflow-core";
 
 const distRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const projectRoot = path.resolve(distRoot, "..");

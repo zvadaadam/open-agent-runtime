@@ -1,13 +1,13 @@
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { MockAdapter, runWorkflow } from "../src/index.js";
-import { readJsonl } from "../src/store.js";
-import type { TimedWorkflowEvent } from "../src/types.js";
+import { MockAdapter, runWorkflow } from "@zvadaadam/agent-workflow";
+import { loadHarness, parseHarnessSource, readJsonl } from "@zvadaadam/agent-workflow-runtime";
+import type { TimedWorkflowEvent } from "@zvadaadam/agent-workflow-core";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const harnessPath = path.join(projectRoot, "examples/security-audit.workflow.js");
@@ -67,6 +67,198 @@ test("runtime reuses cached agent results on an unchanged rerun", async () => {
   assert.equal(cachedEvents.length, first.cacheMisses);
 });
 
+test("harness parser accepts literal metadata and runtime-created phases", async () => {
+  const runsRoot = await mkdtemp(path.join(tmpdir(), "agent-runtime-phases-"));
+  const harness = await writeHarness(`
+export const meta = {
+  name: "dynamic_phase_test",
+  description: "Verifies that declared phases are documentation only.",
+  phases: ["Declared Only"],
+  inputs: { topic: "Topic to inspect" },
+};
+
+export default async function run(ctx) {
+  await ctx.phase("Runtime Only");
+  const result = await ctx.agent("Inspect " + ctx.args.topic, { label: "inspector" });
+  return { result };
+}
+`);
+
+  const result = await runWorkflow({
+    harnessPath: harness,
+    runsRoot,
+    runId: "dynamic-phases",
+    adapter: new MockAdapter(),
+    args: { topic: "phases" },
+  });
+  const events = await readJsonl<TimedWorkflowEvent>(path.join(result.runDir, "events.jsonl"));
+  const phases = events.flatMap((entry) => (entry.event.type === "phase" ? [entry.event.name] : []));
+
+  assert.deepEqual(phases, ["Runtime Only"]);
+});
+
+test("harness parser rejects non-deterministic or non-literal harnesses", () => {
+  const validMeta = `export const meta = { name: "bad_case", description: "Bad harness" };`;
+  const cases: Array<{ name: string; source: string; match: RegExp }> = [
+    {
+      name: "meta is not first",
+      source: `const before = true;\n${validMeta}\nexport default function run() { return before; }`,
+      match: /first statement/,
+    },
+    {
+      name: "meta uses a function call",
+      source: `export const meta = { name: makeName(), description: "Bad harness" };\nexport default function run() { return {}; }`,
+      match: /JSON-like literals|literal/,
+    },
+    {
+      name: "meta uses spread",
+      source: `export const meta = { name: "bad_case", description: "Bad harness", ...extra };\nexport default function run() { return {}; }`,
+      match: /spread/,
+    },
+    {
+      name: "import after meta",
+      source: `${validMeta}\nimport fs from "node:fs";\nexport default function run() { return fs; }`,
+      match: /imports are disabled/,
+    },
+    {
+      name: "import.meta reference",
+      source: `${validMeta}\nexport default function run() { return import.meta.url; }`,
+      match: /import\.meta is disabled/,
+    },
+    {
+      name: "require call",
+      source: `${validMeta}\nexport default function run() { return require("node:fs"); }`,
+      match: /require\(\) calls are disabled/,
+    },
+    {
+      name: "Date.now call",
+      source: `${validMeta}\nexport default function run() { return Date["n" + "ow"](); }`,
+      match: /Date\.now\(\) is disabled/,
+    },
+    {
+      name: "Math.random call",
+      source: `${validMeta}\nexport default function run() { return Math[\`random\`](); }`,
+      match: /Math\.random\(\) is disabled/,
+    },
+    {
+      name: "new Date",
+      source: `${validMeta}\nexport default function run() { return new Date(); }`,
+      match: /new Date\(\) is disabled/,
+    },
+    {
+      name: "extra named export",
+      source: `${validMeta}\nexport const other = 1;\nexport default function run() { return other; }`,
+      match: /Only the first/,
+    },
+    {
+      name: "bad default export",
+      source: `${validMeta}\nexport default 42;`,
+      match: /default export must be a run function/,
+    },
+  ];
+
+  for (const item of cases) {
+    assert.throws(() => parseHarnessSource(item.source), item.match, item.name);
+  }
+});
+
+test("loadHarness accepts default arrow run functions", async () => {
+  const harness = await writeHarness(`
+export const meta = { name: "arrow_run", description: "Supports default arrow run functions" };
+export default async (ctx) => {
+  await ctx.phase("Arrow");
+  return { ok: true };
+};
+`);
+
+  const loaded = await loadHarness(harness);
+  assert.equal(loaded.meta.name, "arrow_run");
+  assert.equal(typeof loaded.run, "function");
+});
+
+test("runtime returns structured agent output when the adapter supports schema", async () => {
+  const runsRoot = await mkdtemp(path.join(tmpdir(), "agent-runtime-structured-"));
+  const harness = await writeHarness(`
+export const meta = { name: "structured_agent", description: "Returns schema-backed worker output" };
+export default async function run(ctx) {
+  await ctx.phase("Structured");
+  const result = await ctx.agent("Return a small structured result", {
+    label: "structured-worker",
+    schema: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        score: { type: "number" },
+        ok: { type: "boolean" }
+      },
+      required: ["title", "score", "ok"]
+    }
+  });
+  return result;
+}
+`);
+
+  const result = await runWorkflow({
+    harnessPath: harness,
+    runsRoot,
+    runId: "structured",
+    adapter: new MockAdapter(),
+  });
+
+  assert.equal(typeof result.final, "object");
+  assert.ok(result.final !== null);
+  assert.equal(typeof (result.final as { title?: unknown }).title, "string");
+  assert.equal(typeof (result.final as { score?: unknown }).score, "number");
+  assert.equal(typeof (result.final as { ok?: unknown }).ok, "boolean");
+
+  const journal = await readJsonl<unknown>(path.join(result.runDir, "journal.jsonl"));
+  assert.ok(journal.some((entry) => isJournalResult(entry) && hasStructuredResult(entry)));
+});
+
+test("runtime fails cleanly when workflow returns an unawaited agent promise", async () => {
+  const runsRoot = await mkdtemp(path.join(tmpdir(), "agent-runtime-unawaited-"));
+  const harness = await writeHarness(`
+export const meta = { name: "unawaited_agent", description: "Fails when an agent promise leaks into the final result" };
+export default async function run(ctx) {
+  const pending = ctx.agent("Inspect missing await", { label: "missing-await" });
+  return { pending };
+}
+`);
+
+  await assert.rejects(
+    () =>
+      runWorkflow({
+        harnessPath: harness,
+        runsRoot,
+        runId: "unawaited",
+        adapter: new MockAdapter(),
+      }),
+    /structured-cloneable/,
+  );
+
+  const summary = JSON.parse(await readFile(path.join(runsRoot, "unawaited", "summary.json"), "utf8")) as {
+    status: string;
+    error?: string;
+  };
+  assert.equal(summary.status, "failed");
+  assert.match(summary.error ?? "", /structured-cloneable/);
+});
+
 function isJournalResult(value: unknown): boolean {
   return value !== null && typeof value === "object" && "type" in value && value.type === "agent_result";
+}
+
+function hasStructuredResult(value: unknown): boolean {
+  if (value === null || typeof value !== "object" || !("result" in value)) {
+    return false;
+  }
+  const result = value.result;
+  return result !== null && typeof result === "object" && "structured" in result;
+}
+
+async function writeHarness(source: string): Promise<string> {
+  const directory = await mkdtemp(path.join(tmpdir(), "agent-runtime-harness-"));
+  const harnessPath = path.join(directory, "case.workflow.js");
+  await writeFile(harnessPath, source, "utf8");
+  return harnessPath;
 }

@@ -2,9 +2,10 @@
 
 Open Agent Workflow is a portable workflow runtime for coding agents. This repo
 proves the central loop without any external AI credentials: a harness runs in a
-restricted JavaScript VM, calls runtime primitives, dispatches worker calls
+deterministic JavaScript VM, calls runtime primitives, dispatches worker calls
 through a deterministic mock adapter, writes events and artifacts, and replays
-cached agent results on an unchanged rerun.
+cached agent results on an unchanged rerun. Harness code is trusted project
+code; it is not isolated as an untrusted-code security sandbox.
 
 ## Requirements
 
@@ -28,11 +29,32 @@ node --run validate
   executes mock agents, including a child workflow; the second run proves cached
   replay.
 
+## Project Shape
+
+Open Agent Workflow is now a workspace repo. The root is private; the
+user-facing npm package remains `@zvadaadam/agent-workflow` in `packages/cli`,
+with the `agent-workflow` binary.
+
+```text
+packages/core          shared event, run, insight, and diagnostic contracts
+packages/sdk           defineWorkflow and harness-authoring helpers
+packages/runtime       harness VM, scheduler primitives, journal, cache, store
+packages/adapters      mock, Codex, Claude Code, and Ollama adapters
+packages/server        run API, diagnostics, local filesystem backend
+packages/cli           public package and agent-workflow command
+apps/console           TanStack Start run console app
+```
+
+The dependency direction is intentionally one-way: app code consumes
+API/contracts, while runtime execution never imports product UI.
+See [docs/package-architecture.md](docs/package-architecture.md) for the package
+graph and dependency rule.
+
 ## Run The Sample Workflow
 
 ```bash
 node --run build
-node dist/src/cli.js run dist/examples/security-audit.workflow.js \
+node packages/cli/dist/bin.js run dist/examples/security-audit.workflow.js \
   --runs-root .agent-runtime/demo-runs \
   --run-id demo \
   --arg "topic=Open Agent Workflow" \
@@ -50,6 +72,12 @@ Inspect the run:
 
 Run the same command again with the same `--run-id` and arguments to see cached
 agent calls instead of new mock-adapter work.
+
+Print the harness authoring rules that should be given to coding agents:
+
+```bash
+node packages/cli/dist/bin.js guide
+```
 
 ## Real Backend Smoke
 
@@ -85,7 +113,7 @@ directly, without Codex or Claude Code in the middle:
 ```bash
 ollama list
 node --run build
-node dist/src/cli.js run dist/examples/local-model-direct.workflow.js \
+node packages/cli/dist/bin.js run dist/examples/local-model-direct.workflow.js \
   --adapter ollama \
   --model gemma4:12b-mlx \
   --runs-root .agent-runtime/local-runs \
@@ -119,13 +147,36 @@ MCP, approval, or worktree powers.
 See [docs/real-backend-notes.md](docs/real-backend-notes.md) for the reference
 architecture notes behind this adapter choice.
 
-## Workflow Insights Website
+## Local-First, Cloud-Ready Runs
 
-Start a live localhost viewer while a workflow runs:
+Open Agent Workflow keeps local runs as the first-class development path while
+using an API contract that can later sit behind hosted run storage. The local
+server reads `.agent-runtime` through a `WorkflowRunApi`, and the run console
+renders that API's `WorkflowInsightsReport`.
+
+`apps/console` is the dedicated TanStack Start product surface. It consumes the
+same `/api/*` run contract that a future cloud backend should expose, while
+`packages/server` remains responsible for the local filesystem-backed API.
+
+The live server exposes:
+
+- `GET /api/runtime` for backend, storage, realtime, and run-action capability
+  metadata.
+- `GET /api/insights` for the run list and product-level summaries.
+- `GET /api/runs/:runId` for one selected run.
+- `GET /api/runs/:runId/events?after=:seq` for incremental trace updates.
+- `GET /api/runs/:runId/operations` for enabled and disabled run actions.
+
+See [docs/local-cloud-run-architecture.md](docs/local-cloud-run-architecture.md)
+for the current runtime, API, and console boundaries.
+
+## Run Console
+
+Start a live localhost run console while a workflow runs:
 
 ```bash
 node --run build
-node dist/src/cli.js run dist/examples/security-audit.workflow.js \
+node packages/cli/dist/bin.js run dist/examples/security-audit.workflow.js \
   --adapter mock \
   --run-id live-demo \
   --arg "topic=Open Agent Workflow" \
@@ -135,10 +186,10 @@ node dist/src/cli.js run dist/examples/security-audit.workflow.js \
 The CLI prints a run-specific URL such as:
 
 ```text
-http://127.0.0.1:8766/workflow-insights.html?run=live-demo
+http://127.0.0.1:8766/runs/live-demo
 ```
 
-The viewer polls the runtime API, so the run appears as soon as
+The run console polls the runtime API, so the run appears as soon as
 `summary.json` is created and updates while new events arrive. Use
 `--ui-exit-on-complete` for CI or scripted checks that should not keep the
 server open after the run finishes.
@@ -146,7 +197,7 @@ server open after the run finishes.
 Serve existing run history without starting a workflow:
 
 ```bash
-node dist/src/cli.js serve --port 8766
+node packages/cli/dist/bin.js serve --port 8766
 ```
 
 Useful live endpoints:
@@ -157,25 +208,17 @@ Useful live endpoints:
 /api/runs/<runId>/events?after=<seq>
 ```
 
-Generate a static HTML dashboard from local run artifacts:
+Run the product console directly during development:
 
 ```bash
-node --run insights-site
+node --run console:dev
 ```
 
-This writes:
+Build it for production:
 
-```text
-site/workflow-insights.html
-site/workflow-insights-data.json
+```bash
+node --run console:build
 ```
-
-The dashboard summarizes run counts, adapter mix, cache behavior, raw adapter
-events, artifacts, token usage, and recommendations. It also includes a Runtime
-Doctor panel for the selected run, which explains repeated invocations, cache
-replay, missing artifacts, missing raw adapter events, and unresolved agent
-lanes. It is intentionally static so it can be opened directly in a browser or
-archived with a run.
 
 Get the same diagnosis in the terminal:
 
@@ -200,7 +243,6 @@ Run the smoke:
 
 ```bash
 node --run autoresearch-smoke
-node --run insights-site
 node --run debug-run -- autoresearch-demo
 ```
 
@@ -208,7 +250,7 @@ Run it manually:
 
 ```bash
 node --run build
-node dist/src/cli.js run dist/examples/autoresearcher.workflow.js \
+node packages/cli/dist/bin.js run dist/examples/autoresearcher.workflow.js \
   --runs-root .agent-runtime/autoresearch-runs \
   --run-id autoresearch-demo \
   --arg "topic=Open Agent Workflow orchestration" \
@@ -224,13 +266,15 @@ node --run complex-smoke
 ```
 
 `complex-smoke` seeds fresh mock replay and real Codex baseline runs, builds the
-workflow insights website, then launches real Codex workers in parallel to audit
-the generated dashboard, docs, and runtime evidence. The command fails if the
-website cannot prove both mock replay and non-mock Codex execution.
+workflow insights data, then launches real Codex workers in parallel to audit
+the console app, docs, and runtime evidence. The command fails if the data cannot
+prove both mock replay and non-mock Codex execution.
 
 ## Writing A Harness
 
-A harness is a small workflow module:
+A harness is a small workflow module. The runtime expects plain JavaScript after
+build. The first statement must be literal `export const meta = ...`, followed by
+one default run function:
 
 ```ts
 export const meta = {
@@ -248,9 +292,14 @@ export default async function run(ctx) {
 }
 ```
 
-Harnesses run in a restricted VM. They should not import modules, read files
-directly, call shell commands, use `Date`, or use `Math.random`. The harness is
-the coordinator; worker agents and future adapters do the tool work.
+Harnesses run in a deterministic VM for repeatable orchestration, not as an
+untrusted-code security sandbox. Treat workflow scripts as trusted project code.
+They should not import modules, read files directly, call shell commands, use
+`Date.now()`, `new Date()`, or `Math.random()`. `meta.phases` is only upfront
+documentation; the console's actual phase history comes from `ctx.phase(...)`
+calls while the workflow runs. The harness is the coordinator; worker agents and
+future adapters do the tool work. Truly untrusted workflows need process,
+container, or remote isolation around the runtime.
 
 ## Current Runtime Primitives
 

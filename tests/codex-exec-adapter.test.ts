@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { mapCodexEvent } from "../src/codex-exec-adapter.js";
+import { mapCodexEvent } from "@zvadaadam/agent-workflow-adapters";
 
 test("maps Codex agent_message item to runtime text event and final text", () => {
   const mapped = mapCodexEvent("agent-1", {

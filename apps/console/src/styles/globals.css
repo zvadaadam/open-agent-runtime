@@ -1,0 +1,247 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Inter Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-status-good: var(--status-good);
+  --color-status-good-surface: var(--status-good-surface);
+  --color-status-good-border: var(--status-good-border);
+  --color-status-info: var(--status-info);
+  --color-status-info-surface: var(--status-info-surface);
+  --color-status-info-border: var(--status-info-border);
+  --color-status-warn: var(--status-warn);
+  --color-status-warn-surface: var(--status-warn-surface);
+  --color-status-warn-border: var(--status-warn-border);
+  --color-status-danger: var(--status-danger);
+  --color-status-danger-surface: var(--status-danger-surface);
+  --color-status-danger-border: var(--status-danger-border);
+  --color-status-tool: var(--status-tool);
+  --color-status-tool-surface: var(--status-tool-surface);
+  --color-status-tool-border: var(--status-tool-border);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+}
+
+:root {
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 620;
+  --font-weight-bold: 700;
+  --background: oklch(0.988 0.002 247.858);
+  --foreground: oklch(0.18 0.008 255);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.008 255);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.008 255);
+  --primary: oklch(0.205 0.01 255);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.955 0.003 255);
+  --secondary-foreground: oklch(0.22 0.008 255);
+  --muted: oklch(0.962 0.003 255);
+  --muted-foreground: oklch(0.46 0.012 255);
+  --accent: oklch(0.948 0.004 255);
+  --accent-foreground: oklch(0.19 0.008 255);
+  --destructive: oklch(0.53 0.16 27);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.88 0.006 255);
+  --input: oklch(0.88 0.006 255);
+  --ring: oklch(0.52 0.025 255);
+  --status-good: oklch(0.46 0.12 164);
+  --status-good-surface: oklch(0.965 0.028 164);
+  --status-good-border: oklch(0.82 0.075 164);
+  --status-info: oklch(0.45 0.12 245);
+  --status-info-surface: oklch(0.958 0.026 245);
+  --status-info-border: oklch(0.82 0.07 245);
+  --status-warn: oklch(0.52 0.12 72);
+  --status-warn-surface: oklch(0.972 0.038 78);
+  --status-warn-border: oklch(0.84 0.095 78);
+  --status-danger: oklch(0.52 0.16 27);
+  --status-danger-surface: oklch(0.965 0.028 27);
+  --status-danger-border: oklch(0.82 0.085 27);
+  --status-tool: oklch(0.47 0.12 292);
+  --status-tool-surface: oklch(0.96 0.026 292);
+  --status-tool-border: oklch(0.82 0.075 292);
+  --sidebar: oklch(0.972 0.002 255);
+  --sidebar-foreground: oklch(0.27 0.01 255);
+  --sidebar-primary: oklch(0.18 0.008 255);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.94 0.004 255);
+  --sidebar-accent-foreground: oklch(0.18 0.008 255);
+  --sidebar-border: oklch(0.88 0.006 255);
+  --sidebar-ring: oklch(0.52 0.025 255);
+}
+
+* {
+  box-sizing: border-box;
+  border-color: var(--border);
+}
+
+html {
+  min-width: 320px;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+  line-height: 1.5;
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  overflow-x: hidden;
+  font-weight: var(--font-weight-normal);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::selection {
+  background: color-mix(in oklch, var(--status-info-surface) 85%, var(--status-info) 15%);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+.workflow-react-flow {
+  isolation: isolate;
+}
+
+.workflow-react-flow .react-flow__edge-path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.workflow-react-flow .workflow-edge-running .react-flow__edge-path {
+  stroke: var(--ring);
+  stroke-dasharray: 6 5;
+}
+
+.workflow-react-flow .react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in oklch, var(--background) 94%, transparent);
+  box-shadow: 0 10px 28px color-mix(in oklch, var(--foreground) 8%, transparent);
+}
+
+.workflow-react-flow .react-flow__controls-button {
+  border-bottom-color: var(--border);
+  background: transparent;
+  color: var(--foreground);
+}
+
+.workflow-react-flow .react-flow__controls-button:hover {
+  background: var(--accent);
+}
+
+.workflow-react-flow .react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in oklch, var(--background) 92%, transparent);
+  box-shadow: 0 10px 28px color-mix(in oklch, var(--foreground) 7%, transparent);
+}
+
+.dark {
+  --background: oklch(0.18 0.008 255);
+  --foreground: oklch(0.93 0.006 255);
+  --card: oklch(0.205 0.008 255);
+  --card-foreground: oklch(0.93 0.006 255);
+  --popover: oklch(0.205 0.008 255);
+  --popover-foreground: oklch(0.93 0.006 255);
+  --primary: oklch(0.9 0.006 255);
+  --primary-foreground: oklch(0.18 0.008 255);
+  --secondary: oklch(0.26 0.009 255);
+  --secondary-foreground: oklch(0.93 0.006 255);
+  --muted: oklch(0.255 0.009 255);
+  --muted-foreground: oklch(0.68 0.015 255);
+  --accent: oklch(0.3 0.012 255);
+  --accent-foreground: oklch(0.93 0.006 255);
+  --border: oklch(0.34 0.01 255);
+  --input: oklch(0.34 0.01 255);
+  --ring: oklch(0.68 0.02 255);
+  --sidebar: oklch(0.17 0.008 255);
+  --sidebar-foreground: oklch(0.83 0.006 255);
+  --sidebar-primary: oklch(0.9 0.006 255);
+  --sidebar-primary-foreground: oklch(0.18 0.008 255);
+  --sidebar-accent: oklch(0.25 0.009 255);
+  --sidebar-accent-foreground: oklch(0.93 0.006 255);
+  --sidebar-border: oklch(0.32 0.01 255);
+  --sidebar-ring: oklch(0.68 0.02 255);
+}
+
+@media (pointer: coarse) {
+  button,
+  [role="button"],
+  [data-sidebar="menu-button"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}

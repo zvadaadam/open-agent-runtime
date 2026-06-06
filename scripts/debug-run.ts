@@ -1,8 +1,8 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { diagnoseRun, formatRunDebugReport, selectDebugRun } from "../src/diagnostics.js";
-import { collectWorkflowInsights } from "../src/insights.js";
+import { diagnoseRun, formatRunDebugReport, selectDebugRun } from "@zvadaadam/agent-workflow-server";
+import { collectWorkflowInsights } from "@zvadaadam/agent-workflow-server";
 
 const distRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const projectRoot = path.resolve(distRoot, "..");

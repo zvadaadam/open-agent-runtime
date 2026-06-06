@@ -3,7 +3,7 @@ import { readFile, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { MockAdapter, runWorkflow } from "../src/index.js";
+import { MockAdapter, runWorkflow } from "@zvadaadam/agent-workflow";
 
 const distRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const projectRoot = path.resolve(distRoot, "..");

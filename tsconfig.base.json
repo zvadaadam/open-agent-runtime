@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "declaration": true,
+    "sourceMap": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@zvadaadam/agent-workflow": ["packages/cli/src/index.ts"],
+      "@zvadaadam/agent-workflow-core": ["packages/core/src/index.ts"],
+      "@zvadaadam/agent-workflow-sdk": ["packages/sdk/src/index.ts"],
+      "@zvadaadam/agent-workflow-runtime": ["packages/runtime/src/index.ts"],
+      "@zvadaadam/agent-workflow-adapters": ["packages/adapters/src/index.ts"],
+      "@zvadaadam/agent-workflow-server": ["packages/server/src/index.ts"]
+    }
+  }
+}

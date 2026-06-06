@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Workflow Author"
+  short_description: "Create and run Open Agent Workflow harnesses"
+  default_prompt: "Use $agent-workflow-author to design, write, run, and verify an Open Agent Workflow harness."

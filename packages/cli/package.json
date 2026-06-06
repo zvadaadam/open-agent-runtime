@@ -1,0 +1,37 @@
+{
+  "name": "@zvadaadam/agent-workflow",
+  "version": "0.1.0",
+  "description": "Portable workflow runtime for coding agents.",
+  "license": "MIT",
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "agent-workflow": "./dist/bin.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/**/*.d.ts",
+    "dist/**/*.js",
+    "dist/**/*.js.map",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "typecheck": "tsc -b --pretty false"
+  },
+  "dependencies": {
+    "@zvadaadam/agent-workflow-adapters": "0.1.0",
+    "@zvadaadam/agent-workflow-core": "0.1.0",
+    "@zvadaadam/agent-workflow-runtime": "0.1.0",
+    "@zvadaadam/agent-workflow-sdk": "0.1.0",
+    "@zvadaadam/agent-workflow-server": "0.1.0"
+  }
+}

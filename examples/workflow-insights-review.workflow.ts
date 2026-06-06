@@ -1,6 +1,6 @@
 export const meta = {
   name: "workflow-insights-review",
-  description: "Uses real workers to audit the generated workflow usage dashboard and runtime evidence.",
+  description: "Uses real workers to audit the workflow console, insight data, and runtime evidence.",
   phases: ["Fan Out Review", "Synthesize"],
 };
 
@@ -12,18 +12,18 @@ export default async function run(ctx: {
   agent<T = unknown>(prompt: string, options?: { label?: string; sandbox?: "read-only" }): Promise<T>;
   artifact(name: string, value: unknown): Promise<{ name: string; path: string }>;
 }) {
-  const sitePath = ctx.args.sitePath ?? "site/workflow-insights.html";
-  const dataPath = ctx.args.dataPath ?? "site/workflow-insights-data.json";
+  const sitePath = ctx.args.sitePath ?? "apps/console";
+  const dataPath = ctx.args.dataPath ?? ".agent-runtime/complex-smoke-data/workflow-insights-data.json";
   const sentinel = ctx.args.sentinel ?? "AGENT_RUNTIME_COMPLEX_SMOKE_OK";
 
   await ctx.phase("Fan Out Review");
-  await ctx.log("Launching real workers to inspect the generated dashboard, data, and runtime evidence.");
+  await ctx.log("Launching real workers to inspect the console app, data, and runtime evidence.");
 
   const reviews = await ctx.parallel([
     () => ctx.agent<string>(
       [
         `Inspect ${sitePath} and ${dataPath}.`,
-        "Verify the dashboard is an HTML artifact called Workflow Insights.",
+        "Verify the console is a product app for Open Agent Workflow runs.",
         "Verify the data shows at least one mock adapter run, at least one codex-exec run, cache-hit evidence, artifacts, and raw adapter events.",
         "If all of that is true, return exactly METRICS_REVIEW_OK. Otherwise return a concise failure report.",
       ].join("\n"),
