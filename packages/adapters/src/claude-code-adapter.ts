@@ -6,6 +6,7 @@ import type { AgentAdapter, AgentEvent, AgentRequest } from "@zvadaadam/agent-wo
 interface ClaudeCodeAdapterOptions {
   claudeBin?: string;
   model?: string;
+  effort?: string;
   timeoutMs?: number;
 }
 
@@ -42,11 +43,13 @@ export class ClaudeCodeAdapter implements AgentAdapter {
 
   private readonly claudeBin: string;
   private readonly model: string | undefined;
+  private readonly effort: string | undefined;
   private readonly timeoutMs: number;
 
   constructor(options: ClaudeCodeAdapterOptions = {}) {
     this.claudeBin = options.claudeBin ?? discoverClaudeExecutable().path;
     this.model = options.model ?? process.env.AGENT_RUNTIME_CLAUDE_MODEL;
+    this.effort = options.effort ?? process.env.AGENT_RUNTIME_CLAUDE_EFFORT;
     this.timeoutMs = options.timeoutMs ?? numberEnv("AGENT_RUNTIME_CLAUDE_TIMEOUT_MS") ?? 180_000;
   }
 
@@ -63,7 +66,10 @@ export class ClaudeCodeAdapter implements AgentAdapter {
     const result = await runClaude({
       bin: this.claudeBin,
       cwd: request.cwd,
-      args: buildArgs(request, this.model),
+      args: buildArgs(request, {
+        ...(this.model === undefined ? {} : { model: this.model }),
+        ...(this.effort === undefined ? {} : { effort: this.effort }),
+      }),
       timeoutMs: this.timeoutMs,
     });
 
@@ -158,7 +164,7 @@ export function discoverClaudeExecutable(): { path: string; version: string } {
   );
 }
 
-function buildArgs(request: AgentRequest, model: string | undefined): string[] {
+function buildArgs(request: AgentRequest, options: { model?: string; effort?: string }): string[] {
   const tools = request.tools?.length ? request.tools.join(",") : "";
   const permissionMode = request.sandbox === "workspace-write" || request.sandbox === "full-access"
     ? "bypassPermissions"
@@ -176,8 +182,12 @@ function buildArgs(request: AgentRequest, model: string | undefined): string[] {
     buildSystemPrompt(request),
   ];
 
-  if (model ?? request.model) {
-    args.push("--model", model ?? request.model ?? "");
+  if (options.model ?? request.model) {
+    args.push("--model", options.model ?? request.model ?? "");
+  }
+
+  if (options.effort) {
+    args.push("--effort", options.effort);
   }
 
   args.push(request.prompt);

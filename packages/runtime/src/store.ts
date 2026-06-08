@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile, appendFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile, appendFile, readdir } from "node:fs/promises";
 import path from "node:path";
 
 import type { Json, TimedWorkflowEvent } from "@zvadaadam/agent-workflow-core";
@@ -28,6 +28,7 @@ export class RunStore {
   readonly summaryPath: string;
 
   private seq = 0;
+  private artifactIndex = 0;
 
   constructor(runDir: string) {
     this.runDir = runDir;
@@ -40,6 +41,7 @@ export class RunStore {
   async init(): Promise<void> {
     await mkdir(this.artifactsDir, { recursive: true });
     this.seq = await this.currentEventCount();
+    this.artifactIndex = await this.currentArtifactCount();
   }
 
   async emit(event: TimedWorkflowEvent["event"]): Promise<TimedWorkflowEvent> {
@@ -70,20 +72,32 @@ export class RunStore {
   async writeArtifact(name: string, value: Json | string): Promise<string> {
     const safeName = sanitizeFileName(name);
     const isString = typeof value === "string";
-    const fileName = `${String(this.seq + 1).padStart(4, "0")}-${safeName}.${isString ? "txt" : "json"}`;
+    const artifactIndex = ++this.artifactIndex;
+    const fileName = `${String(artifactIndex).padStart(4, "0")}-${safeName}.${isString ? "txt" : "json"}`;
     const artifactPath = path.join(this.artifactsDir, fileName);
-    const content = isString ? value : JSON.stringify(value, null, 2);
+    const content = isString ? value : stringifyJson(value, `Artifact ${name}`);
     await writeFile(artifactPath, `${content}\n`, "utf8");
     return artifactPath;
   }
 
   async writeSummary(summary: unknown): Promise<void> {
-    await writeFile(this.summaryPath, `${JSON.stringify(summary, null, 2)}\n`, "utf8");
+    await writeFile(this.summaryPath, `${stringifyJson(summary, "Run summary")}\n`, "utf8");
   }
 
   private async currentEventCount(): Promise<number> {
     const events = await readJsonl<TimedWorkflowEvent>(this.eventsPath);
     return events.length;
+  }
+
+  private async currentArtifactCount(): Promise<number> {
+    try {
+      return (await readdir(this.artifactsDir)).length;
+    } catch (error) {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+        return 0;
+      }
+      throw error;
+    }
   }
 }
 
@@ -106,6 +120,7 @@ export async function readJsonl<T>(filePath: string): Promise<T[]> {
 
 async function appendJsonl(filePath: string, value: unknown): Promise<void> {
   await mkdir(path.dirname(filePath), { recursive: true });
+  assertJsonPersistable(value, `JSONL record for ${path.basename(filePath)}`);
   await appendFile(filePath, `${JSON.stringify(value)}\n`, "utf8");
 }
 
@@ -115,4 +130,61 @@ function sanitizeFileName(name: string): string {
     .replace(/[^a-z0-9._-]+/g, "-")
     .replace(/^-+|-+$/g, "");
   return clean.length > 0 ? clean : "artifact";
+}
+
+function stringifyJson(value: unknown, label: string): string {
+  assertJsonPersistable(value, label);
+  return JSON.stringify(value, null, 2);
+}
+
+export function assertJsonPersistable(value: unknown, label = "Value"): asserts value is Json {
+  const seen = new WeakSet<object>();
+
+  function visit(current: unknown, currentPath: string): void {
+    if (current === null) {
+      return;
+    }
+
+    if (typeof current === "string" || typeof current === "boolean") {
+      return;
+    }
+
+    if (typeof current === "number") {
+      if (!Number.isFinite(current)) {
+        throw new Error(`${label} is not JSON-serializable: ${currentPath} must be a finite number`);
+      }
+      return;
+    }
+
+    if (Array.isArray(current)) {
+      if (seen.has(current)) {
+        throw new Error(`${label} is not JSON-serializable: ${currentPath} contains a circular reference`);
+      }
+      seen.add(current);
+      current.forEach((item, index) => visit(item, `${currentPath}[${index}]`));
+      seen.delete(current);
+      return;
+    }
+
+    if (typeof current === "object") {
+      if (seen.has(current)) {
+        throw new Error(`${label} is not JSON-serializable: ${currentPath} contains a circular reference`);
+      }
+
+      if (Object.prototype.toString.call(current) !== "[object Object]") {
+        throw new Error(`${label} is not JSON-serializable: ${currentPath} must be a plain object`);
+      }
+
+      seen.add(current);
+      for (const [key, nested] of Object.entries(current as Record<string, unknown>)) {
+        visit(nested, `${currentPath}.${key}`);
+      }
+      seen.delete(current);
+      return;
+    }
+
+    throw new Error(`${label} is not JSON-serializable: ${currentPath} cannot be ${typeof current}`);
+  }
+
+  visit(value, "$");
 }

@@ -41,6 +41,35 @@ test("collects workflow insight data from run artifacts", async () => {
   assert.match(run?.product.headline ?? "", /demo-harness completed on mock/);
 });
 
+test("running insight duration advances beyond the last recorded event", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "agent-runtime-running-insights-"));
+  const runDir = path.join(root, ".agent-runtime/runs/live");
+  await mkdir(runDir, { recursive: true });
+
+  const startedAt = new Date(Date.now() - 10_000).toISOString();
+  const phaseAt = new Date(Date.now() - 9_000).toISOString();
+  await writeFile(path.join(runDir, "summary.json"), JSON.stringify({
+    runId: "live",
+    harness: { name: "live-harness" },
+    adapter: { id: "mock" },
+    status: "running",
+    final: null,
+  }));
+  await writeFile(path.join(runDir, "events.jsonl"), [
+    JSON.stringify({ seq: 1, time: startedAt, event: { type: "workflow_started", runId: "live", harness: { name: "live-harness" } } }),
+    JSON.stringify({ seq: 2, time: phaseAt, event: { type: "phase", name: "Warmup" } }),
+  ].join("\n"));
+  await writeFile(path.join(runDir, "journal.jsonl"), "");
+
+  const report = await collectWorkflowInsights({ workspaceRoot: root });
+  const run = report.runs[0];
+
+  assert.equal(run?.status, "running");
+  assert.equal(run?.product.status, "running");
+  assert.ok((run?.durationMs ?? 0) >= 9_000);
+  assert.ok((run?.durationMs ?? 0) > 1_000);
+});
+
 test("autoresearch run data preserves decisions, artifacts, agents, and token totals", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "agent-runtime-autoresearch-fixture-"));
   await createAutoresearchRunFixture(root, "autoresearch-claude-3loops");

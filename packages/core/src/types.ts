@@ -131,5 +131,7 @@ export interface WorkflowRunResult {
 
 export interface HarnessModule {
   meta: WorkflowMeta;
+  sourceHash?: string;
+  sourcePath?: string;
   run: (ctx: WorkflowContext) => Promise<unknown> | unknown;
 }

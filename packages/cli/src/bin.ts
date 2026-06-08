@@ -19,6 +19,7 @@ interface RunCliOptions {
   args: Record<string, string>;
   adapter: AdapterName;
   model?: string;
+  effort?: string;
   quiet: boolean;
   ui: boolean;
   uiExitOnComplete: boolean;
@@ -74,9 +75,12 @@ async function run(options: RunCliOptions): Promise<void> {
   }
 
   const runOptions = {
-    harnessPath: path.resolve(options.harnessPath),
+    harnessPath: options.harnessPath,
     args: options.args,
-    adapter: createAdapter(options.adapter, options.model === undefined ? {} : { model: options.model }),
+    adapter: createAdapter(options.adapter, {
+      ...(options.model === undefined ? {} : { model: options.model }),
+      ...(options.effort === undefined ? {} : { effort: options.effort }),
+    }),
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     ...(runId === undefined ? {} : { runId }),
     ...(options.runsRoot === undefined ? {} : { runsRoot: options.runsRoot }),
@@ -165,6 +169,10 @@ function parseRunArgs(argv: string[]): RunCliOptions {
       options.model = requireValue(rest, ++index, token);
       continue;
     }
+    if (token === "--effort") {
+      options.effort = parseEffort(requireValue(rest, ++index, token));
+      continue;
+    }
     if (token === "--quiet") {
       options.quiet = true;
       continue;
@@ -247,6 +255,13 @@ function parseAdapter(value: string): AdapterName {
     return value;
   }
   throw new Error(`Unsupported adapter '${value}'. Expected mock, codex, claude, or ollama.`);
+}
+
+function parseEffort(value: string): string {
+  if (value === "low" || value === "medium" || value === "high" || value === "xhigh" || value === "max") {
+    return value;
+  }
+  throw new Error(`Unsupported effort '${value}'. Expected low, medium, high, xhigh, or max.`);
 }
 
 function requireValue(values: string[], index: number, flag: string): string {
@@ -357,7 +372,7 @@ function formatProgressSnapshot(tasks: Map<string, CliTaskProgress>, currentPhas
 function usage(): string {
   return [
     "Usage:",
-    "  agent-workflow run <harness.js> [--adapter mock|codex|claude|ollama] [--model name] [--run-id id] [--runs-root dir] [--arg key=value] [--concurrency n] [--quiet] [--ui] [--port n]",
+    "  agent-workflow run <harness.js> [--adapter mock|codex|claude|ollama] [--model name] [--effort low|medium|high|xhigh|max] [--run-id id] [--runs-root dir] [--arg key=value] [--concurrency n] [--quiet] [--ui] [--port n]",
     "  agent-workflow serve [--runs-root dir] [--port n]",
     "  agent-workflow guide",
   ].join("\n");

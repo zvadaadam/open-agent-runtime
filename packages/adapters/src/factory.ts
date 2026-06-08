@@ -6,7 +6,7 @@ import type { AgentAdapter } from "@zvadaadam/agent-workflow-core";
 
 export type AdapterName = "mock" | "codex" | "claude" | "ollama";
 
-export function createAdapter(name: AdapterName, options: { model?: string } = {}): AgentAdapter {
+export function createAdapter(name: AdapterName, options: { model?: string; effort?: string } = {}): AgentAdapter {
   const modelOptions = options.model === undefined ? {} : { model: options.model };
   if (name === "mock") {
     return new MockAdapter();
@@ -15,7 +15,10 @@ export function createAdapter(name: AdapterName, options: { model?: string } = {
     return new CodexExecAdapter(modelOptions);
   }
   if (name === "claude") {
-    return new ClaudeCodeAdapter(modelOptions);
+    return new ClaudeCodeAdapter({
+      ...modelOptions,
+      ...(options.effort === undefined ? {} : { effort: options.effort }),
+    });
   }
   if (name === "ollama") {
     return new OllamaAdapter(modelOptions);

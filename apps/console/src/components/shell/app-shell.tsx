@@ -3,6 +3,7 @@ import {
   CircleDot,
   Command,
   ListTree,
+  LoaderCircle,
   Plus,
 } from "lucide-react";
 import type { WorkflowInsightsReport } from "@zvadaadam/agent-workflow-core";
@@ -32,7 +33,9 @@ export interface AppShellProps {
 }
 
 export function AppShell({ report, selectedRunId, activeSection = "runs", children }: AppShellProps) {
-  const recentRuns = report?.runs.slice(0, 10) ?? [];
+  const orderedRuns = report ? orderRunsForNavigation(report.runs) : [];
+  const activeRuns = orderedRuns.filter((run) => run.status === "running");
+  const recentRuns = orderedRuns.filter((run) => run.status !== "running").slice(0, 10);
 
   return (
     <SidebarProvider>
@@ -79,6 +82,35 @@ export function AppShell({ report, selectedRunId, activeSection = "runs", childr
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
+          {activeRuns.length > 0 ? (
+            <SidebarGroup>
+              <SidebarGroupLabel>Active workflow</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {activeRuns.map((run) => (
+                    <SidebarMenuItem key={run.runId}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={selectedRunId === run.runId}
+                        tooltip={run.runId}
+                        className="h-12 items-start"
+                      >
+                        <Link to="/runs/$runId" params={{ runId: run.runId }} className="min-w-0">
+                          <LoaderCircle className="shrink-0 animate-spin text-status-info" size={16} />
+                          <span className="min-w-0">
+                            <span className="block truncate">{run.runId}</span>
+                            <span className="block truncate text-xs text-sidebar-foreground/65">
+                              {run.adapter} / seq {run.maxSeq}
+                            </span>
+                          </span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ) : null}
           <SidebarGroup className="min-h-0 flex-1">
             <SidebarGroupLabel>Recent workflows</SidebarGroupLabel>
             <SidebarGroupContent>
@@ -130,6 +162,16 @@ export function AppShell({ report, selectedRunId, activeSection = "runs", childr
       </SidebarInset>
     </SidebarProvider>
   );
+}
+
+type NavigationRun = WorkflowInsightsReport["runs"][number];
+
+function orderRunsForNavigation(runs: NavigationRun[]): NavigationRun[] {
+  return [...runs].sort((left, right) => {
+    if (left.status === "running" && right.status !== "running") return -1;
+    if (right.status === "running" && left.status !== "running") return 1;
+    return Date.parse(right.startedAt) - Date.parse(left.startedAt);
+  });
 }
 
 function runStatusDotClass(status: string): string {

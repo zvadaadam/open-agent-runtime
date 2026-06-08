@@ -16,7 +16,7 @@ function RunDetailRoute() {
   const { runId } = Route.useParams();
   const insights = useQuery(runQueries.insights);
   const run = useQuery(runQueries.run(runId));
-  const events = useQuery(runQueries.events(runId));
+  const events = useQuery(runQueries.events(runId, run.data?.status === "running"));
 
   return (
     <AppShell report={insights.data} selectedRunId={runId}>

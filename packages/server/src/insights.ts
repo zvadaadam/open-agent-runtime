@@ -28,7 +28,7 @@ export async function collectWorkflowInsights(
     const journal = await readJsonl<unknown>(path.join(runDir, "journal.jsonl"));
     const artifactCount = await countFiles(path.join(runDir, "artifacts"));
     const artifactPayloads = await readArtifactPayloads(events);
-    runs.push(toRunInsight(runDir, summary, events, journal.length, artifactCount, artifactPayloads));
+    runs.push(toRunInsight(runDir, summary, events, journal.length, artifactCount, artifactPayloads, new Date().toISOString()));
   }
 
   runs.sort((a, b) => a.runDir.localeCompare(b.runDir));
@@ -78,24 +78,26 @@ function toRunInsight(
   journalEntries: number,
   artifacts: number,
   artifactPayloads: ArtifactPayload[],
+  generatedAt: string,
 ): WorkflowRunInsight {
   const harness = getRecord(summary.harness);
   const adapter = getRecord(summary.adapter);
   const final = summary.final;
   const eventProjection = projectRunEvents(events);
   const startedAt = firstTime(events);
-  const completedAt = lastTime(events);
   const explicitStatus = stringValue(summary.status, "");
   const hasFinal = summary.final !== null && summary.final !== undefined;
   const failed = explicitStatus === "failed" || eventProjection.hasTaskFailure;
   const completed = explicitStatus === "completed"
     || events.some((entry) => entry.event.type === "workflow_completed")
     || (explicitStatus === "" && hasFinal);
+  const status = failed ? "failed" : completed ? "completed" : "running";
+  const completedAt = status === "running" ? generatedAt : lastTime(events);
 
   const run: Omit<WorkflowRunInsight, "debug" | "product"> = {
     runId: stringValue(summary.runId, path.basename(runDir)),
     runDir,
-    status: failed ? "failed" : completed ? "completed" : "running",
+    status,
     harness: stringValue(harness.name, "unknown"),
     adapter: stringValue(adapter.id, inferAdapter(summary, events)),
     startedAt,
